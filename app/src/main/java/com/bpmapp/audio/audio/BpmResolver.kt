@@ -15,7 +15,7 @@ import javax.inject.Singleton
  * Resolves the BPM for a track with the following priority:
  *  1. BPM already known in the library database
  *  2. BPM embedded in the file's ID3 tags (when accessible)
- *  3. Automatic tempo detection via Aubio
+ *  3. Automatic tempo detection via HarmonicBpmDetector (with octave handling)
  *
  * Any BPM resolved from ID3 tags or detection is persisted to the database.
  */
@@ -107,6 +107,35 @@ class BpmResolver @Inject constructor(
     private suspend fun detectBpmAutomatically(track: Track): Float? {
         return try {
             val path = resolveLocalAudioPath(track) ?: return null
+            
+            // Use harmonic BPM detector with octave handling
+            val harmonicDetector = HarmonicBpmDetector()
+            harmonicDetector.initializeWithContext(context)
+            
+            val result = harmonicDetector.detectResultFromFile(
+                context,
+                path,
+                AudioSampleExtractor.DEFAULT_SKIP_MS,
+                AudioSampleExtractor.DEFAULT_DURATION_MS
+            )
+            
+            if (result != null) {
+                if (result.isAmbiguous) {
+                    // Ambiguity unresolved - do NOT fall back to plain aubio.
+                    // This matches Python's "explicit failure over wrong answer" design.
+                    // Returning null means no BPM is persisted for this track.
+                    Log.w(TAG, "BPM detection ambiguous for ${track.fileName}, " +
+                        "not falling back to plain aubio (confidence: ${result.confidence})")
+                    return null
+                }
+                Log.d(TAG, "Detected BPM ${result.bpm} for ${track.fileName} " +
+                    "(confidence: ${result.confidence}, method: ${result.method})")
+                return result.bpm.takeIf { it > 0 }
+            }
+            
+            // Harmonic detection genuinely failed (no candidates, invalid audio, etc.).
+            // Fall back to original aubio detector as last resort.
+            Log.w(TAG, "Harmonic detection failed, falling back to Aubio for ${track.fileName}")
             val detector = AubioBpmDetector()
             detector.initializeWithContext(context)
             val bpm = detector.detectBpmFromFileSegment(
@@ -116,12 +145,12 @@ class BpmResolver @Inject constructor(
                 AudioSampleExtractor.DEFAULT_DURATION_MS
             )
             if (bpm > 0) {
-                Log.d(TAG, "Detected BPM $bpm for ${track.fileName}")
+                Log.d(TAG, "Fallback BPM $bpm for ${track.fileName}")
             } else {
                 Log.w(TAG, "Automatic BPM detection returned 0 for ${track.fileName}")
             }
             bpm.takeIf { it > 0 }
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             Log.w(TAG, "Automatic BPM detection failed for ${track.fileName}", e)
             null
         }

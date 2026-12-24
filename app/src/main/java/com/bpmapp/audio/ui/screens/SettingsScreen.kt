@@ -1,5 +1,6 @@
 package com.bpmapp.audio.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,9 +105,16 @@ fun SettingsScreen(
     }
     
     val csvImportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        uri?.let { libVm.importFromCsv(it) }
+        uri?.let {
+            // Take persistable permission so the URI remains readable
+            context.contentResolver.takePersistableUriPermission(
+                it,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+            libVm.importFromCsv(it)
+        }
     }
     
     val scope = rememberCoroutineScope()
@@ -271,7 +279,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_import_csv_title),
                     description = stringResource(R.string.settings_import_csv_desc)
                 ) {
-                    TextButton(onClick = { csvImportLauncher.launch("text/csv") }) {
+                    TextButton(onClick = { csvImportLauncher.launch(arrayOf("*/*")) }) {
                         Text(
                             text = stringResource(R.string.settings_import_button),
                             style = MaterialTheme.typography.bodyMedium,

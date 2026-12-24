@@ -27,7 +27,7 @@ object M3uExporter {
      *        #EXTBPM:<bpm> (when the track has a BPM) and #EXTRB:<NFR=..;FAV=..> for the RunBeat flags
      */
     fun buildM3uContent(
-        playlistName: String,
+        @Suppress("UNUSED_PARAMETER") playlistName: String,
         tracks: List<Track>,
         includeMetadata: Boolean = false
     ): String {
