@@ -27,7 +27,6 @@ class SoundTouchRenderersFactory(
         return DefaultAudioSink.Builder(context)
             .setAudioProcessorChain(SoundTouchAudioProcessorChain(soundTouchProcessor))
             .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
             .build()
     }
 }

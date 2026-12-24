@@ -533,7 +533,7 @@ class MetadataEditor(private val context: Context) {
      * Read BPM using MediaMetadataRetriever (no BPM key exists in the
      * retriever, so this always returns null; kept for API compatibility)
      */
-    private fun readBpmFallback(uri: Uri): Float? {
+    private fun readBpmFallback(@Suppress("UNUSED_PARAMETER") uri: Uri): Float? {
         return null
     }
     
