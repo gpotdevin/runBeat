@@ -37,6 +37,12 @@
     <string name="about_repo_title">Project repository</string>
     <string name="about_repo_description">View the RunBeat source code on GitHub</string>
     <string name="about_repo_url">https://github.com/gpotdevin/runBeat</string>
+    <string name="about_privacy_title">Privacy policy</string>
+    <string name="about_privacy_description">Data handling and permissions</string>
+    <string name="privacy_policy_intro">RunBeat does not operate accounts, analytics, advertising, tracking SDKs, or a developer-operated server. Your music library, BPM values, playlists, and settings are stored locally on your device.</string>
+    <string name="privacy_policy_garmin">The Garmin flavor can exchange playback state, current track title, BPM and cadence, speed and volume controls with Garmin Connect Mobile over Bluetooth when you use the watch companion. The F-Droid flavor does not include this integration.</string>
+    <string name="privacy_policy_permissions">Audio and storage permissions are used to read your music and, when you choose, write BPM metadata. The app does not use the microphone or location.</string>
+    <string name="privacy_policy_contact">Questions or requests: https://github.com/gpotdevin/runBeat/issues</string>
 
     <!-- Settings: Playback -->
     <string name="setting_mode_beep_title">Rhythm mode beep</string>

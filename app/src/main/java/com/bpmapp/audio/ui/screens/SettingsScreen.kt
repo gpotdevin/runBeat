@@ -85,8 +85,9 @@ fun SettingsScreen(
     val libraries = remember { viewModel.getLibraries() }
     val repoUrl = stringResource(R.string.about_repo_url)
     
-    // Help / intro dialog state
+    // Help / intro and privacy dialog state
     var showIntroDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
     
     val snackbarHostState = remember { SnackbarHostState() }
     val importCount by libVm.importCount.collectAsState(0)
@@ -347,6 +348,23 @@ fun SettingsScreen(
             
             // ABOUT Section
             SettingsSection(title = "ℹ️ ${stringResource(R.string.settings_section_about)}") {
+                // Privacy policy
+                SettingItem(
+                    title = stringResource(R.string.about_privacy_title),
+                    description = stringResource(R.string.about_privacy_description)
+                ) {
+                    TextButton(
+                        onClick = { showPrivacyDialog = true }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_view),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
                 // Project repository
                 SettingItem(
                     title = stringResource(R.string.about_repo_title),
@@ -445,6 +463,43 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showIntroDialog = false }) {
                     Text(stringResource(R.string.intro_got_it))
+                }
+            }
+        )
+    }
+
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = { Text(stringResource(R.string.about_privacy_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                ) {
+                    Text(
+                        text = stringResource(R.string.privacy_policy_intro),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = stringResource(R.string.privacy_policy_garmin),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = stringResource(R.string.privacy_policy_permissions),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = stringResource(R.string.privacy_policy_contact),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrivacyDialog = false }) {
+                    Text(stringResource(R.string.dialog_ok))
                 }
             }
         )

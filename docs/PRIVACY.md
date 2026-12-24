@@ -1,67 +1,50 @@
 # RunBeat Privacy Note
 
-**Last updated: 2026-10-23**
+**Last updated: 2026-12-24**
 
 RunBeat is an offline-first, BPM-based audio player for runners. This note explains what data the app handles and which permissions it uses.
 
-## Data collection
+## Data collection and storage
 
-**RunBeat does not collect, transmit, or share any personal data.**
+RunBeat does not operate accounts, analytics, advertising, tracking SDKs, or a developer-operated server. Your music library, BPM values, playlists, and settings are stored locally on your device, in a local Room database.
 
-- No accounts, no sign-in, no analytics, no advertising, no tracking SDKs.
-- The app does not even declare the `INTERNET` permission: no network requests are made on your behalf, and the app works fully offline.
-- Your music library, BPM values, playlists, and settings are stored **only on your device**, in a local Room database.
-- Nothing leaves your device. There is no server-side component operated by the developer.
+The `fdroid` flavor does not declare the `INTERNET` permission and works fully offline.
 
 ## Optional Garmin watch companion (garmin build flavor)
 
-RunBeat can optionally act as the phone side of a Garmin watch companion app
-(a Connect IQ watch app that remote-controls playback and adjusts the target
-cadence from the wrist). This integration exists only in the `garmin` build
-flavor of the app; the F-Droid build (`fdroid` flavor) does not contain it.
+The `garmin` flavor can act as the phone side of a Garmin watch companion app (a Connect IQ watch app that remote-controls playback and adjusts the target cadence from the wrist). The `fdroid` flavor does not contain this integration.
 
-- Watch-to-phone messages transit **Garmin Connect Mobile** over Bluetooth.
-  RunBeat itself still declares no `INTERNET` permission and makes no network
-  requests.
-- Message content is limited to **playback state** (play/pause, current track
-  title, BPM, target cadence, speed correction, playback speed, media volume)
-  and **cadence** values measured on the watch. No location, health, or other
-  personal data is exchanged.
-- The integration requires **no new phone permissions**: transport commands
-  for other apps use media key events and the media volume stream, and the
-  cadence is measured by the watch.
-- The `garmin` flavor embeds Garmin's proprietary Connect IQ Mobile SDK. It is
-  not the build published on F-Droid, which stays free of proprietary
-  dependencies.
+- When you use the companion, watch-to-phone messages transit **Garmin Connect Mobile over Bluetooth**. Message content is limited to playback state (play/pause, current track title, BPM, target cadence, speed correction, playback speed, media volume) and cadence values measured on the watch.
+- The app does not use the microphone or location, and does not exchange location, health, or other personal data through this integration.
+- Release Garmin builds do not declare `INTERNET`. Debug Garmin builds may declare it only for the local Connect IQ simulator ADB socket; see `app/src/garminDebug/AndroidManifest.xml`.
+- The `garmin` flavor embeds Garmin's proprietary Connect IQ Mobile SDK. Its data handling should be included in the Play Console Data safety review; it is not included in the F-Droid build.
 
 ## Permissions
 
-The table below matches the permissions actually declared in [`app/src/main/AndroidManifest.xml`](../app/src/main/AndroidManifest.xml).
+The table lists permissions declared by RunBeat and permissions contributed by libraries. Flavor and build-type differences are noted explicitly.
 
-| Permission | Why RunBeat requests it |
+| Permission | Why it is present |
 |---|---|
 | `READ_MEDIA_AUDIO` (Android 13+) | Read your audio files so they can be listed, played, and analyzed. |
 | `READ_EXTERNAL_STORAGE` (Android 12 and below, `maxSdkVersion=32`) | Legacy equivalent of `READ_MEDIA_AUDIO` for older Android versions. |
-| `WRITE_EXTERNAL_STORAGE` (Android 10 and below, `maxSdkVersion=29`) | Legacy permission for writing BPM values back into audio file metadata (ID3 `TBPM` frame) on very old Android versions. On Android 11 and above, metadata writes use per-file MediaStore write requests instead. The app never modifies files you did not select. |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keeps music playing in the background while you run, when the screen is off or another app is in front. |
+| `WRITE_EXTERNAL_STORAGE` (Android 10 and below, `maxSdkVersion=29`) | Legacy permission for writing BPM values back into audio file metadata on very old Android versions. On Android 11 and above, metadata writes use per-file MediaStore write requests instead. |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keeps music playing in the background while you run. |
 | `POST_NOTIFICATIONS` (Android 13+) | Shows the media playback notification with playback controls. |
+| `INTERNET` (garminDebug only) | Allows the debug-only Connect IQ simulator ADB socket. It is not declared in release Garmin or F-Droid builds. |
+| `WAKE_LOCK` (Media3 ExoPlayer) | Helps keep audio playback active while the screen is off. |
+| `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Marker permission generated by the Android Gradle Plugin for dynamically registered receivers; it grants no data access. |
 
-`RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and `MODIFY_AUDIO_SETTINGS` are **not** declared by RunBeat. In particular, the app never uses the microphone; BPM detection analyzes the audio files themselves.
+`RECORD_AUDIO`, `MANAGE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` and `MODIFY_AUDIO_SETTINGS` are not declared by RunBeat. Media3 declares `ACCESS_NETWORK_STATE`, but RunBeat removes it in `app/src/main/AndroidManifest.xml`.
 
-Two additional permissions appear in the merged manifest at build time, without being declared by the app:
-
-- `ACCESS_NETWORK_STATE` — added by the Media3 library, which inspects connectivity as part of its playback logic. RunBeat itself makes no network requests.
-- `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` — a marker permission generated by the Android Gradle Plugin for dynamically registered receivers. It grants no capabilities and involves no data access.
-
-No permission is used to collect or send data off-device. File-access permissions are requested at runtime only when the relevant feature is used, and can be denied without breaking core playback.
+File-access permissions are requested at runtime only when the relevant feature is used, and can be denied without breaking core playback. No permission is used by RunBeat to collect data for its developer.
 
 ## Children's privacy
 
-RunBeat is a general-purpose music tool and is not directed at children. No data is collected from anyone, regardless of age.
+RunBeat is a general-purpose music tool and is not directed at children. The app does not request children's data; data handled by the optional Garmin companion is described above.
 
 ## Changes to this note
 
-Material changes to data handling or permissions will be reflected in this document. Since no data is collected, the practical impact of any change is limited to how on-device permissions are used.
+Material changes to data handling or permissions will be reflected in this document.
 
 ## Contact
 
