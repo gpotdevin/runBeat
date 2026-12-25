@@ -29,8 +29,8 @@ class HarmonicBpmDetector(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
         const val DEFAULT_SAMPLE_RATE = 44100
         
         // BPM range
-        const val MIN_BPM = 40.0f
-        const val MAX_BPM = 200.0f
+        const val MIN_BPM = 60.0f
+        const val MAX_BPM = 190.0f
         
         // Default analysis parameters
         const val DEFAULT_SKIP_MS = AudioSampleExtractor.DEFAULT_SKIP_MS
@@ -115,7 +115,7 @@ class HarmonicBpmDetector(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
     fun detectBpmSimple(samples: FloatArray, actualSampleRate: Int = sampleRate): Float? {
         val detector = AubioBpmDetector()
         val bpm = detector.detectBpmFromSamples(samples, actualSampleRate)
-        return if (bpm > 0) bpm.coerceIn(MIN_BPM, MAX_BPM) else null
+        return if (bpm > 0) bpm else null
     }
 
     /**
@@ -174,10 +174,9 @@ class HarmonicBpmDetector(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
             return null
         }
 
-        val clampedBpm = resolution.bpm.coerceIn(MIN_BPM, MAX_BPM)
-        // Only mark as ambiguous if the resolution itself is ambiguous.
-        // Out-of-range values are clamped, not treated as ambiguous.
-        // This matches Python's detect() which clamps and returns.
+        // Keep the raw resolution here. BpmResolver normalizes it to the
+        // cadence-adaptation range without hiding octave errors by clamping.
+        val detectedBpm = resolution.bpm
         val isAmbiguous = resolution.isAmbiguous
         val octaveBpms = resolution.candidates.map { it.bpm }
 
@@ -187,7 +186,7 @@ class HarmonicBpmDetector(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
         if (resolution.isAmbiguous && resolution.confidence < confidenceThreshold) {
             Log.w(TAG, "Octave ambiguity unresolved, confidence=${resolution.confidence} < threshold=$confidenceThreshold")
             return DetectionResult(
-                bpm = clampedBpm,
+                bpm = detectedBpm,
                 confidence = resolution.confidence,
                 isAmbiguous = true,
                 octaveCandidates = octaveBpms,
@@ -195,11 +194,11 @@ class HarmonicBpmDetector(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
             )
         }
 
-        Log.d(TAG, "Detected BPM: $clampedBpm (original: ${resolution.bpm}), " +
+        Log.d(TAG, "Detected BPM: $detectedBpm, " +
             "confidence: ${resolution.confidence}, ambiguous: $isAmbiguous")
 
         return DetectionResult(
-            bpm = clampedBpm,
+            bpm = detectedBpm,
             confidence = resolution.confidence,
             isAmbiguous = isAmbiguous,
             octaveCandidates = octaveBpms,

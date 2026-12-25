@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * Garmin-flavor companion wiring: binds the real, SDK-backed
@@ -38,6 +39,7 @@ abstract class GarminCompanionModule {
          */
         @Provides
         @Singleton
+        @OptIn(ExperimentalCoroutinesApi::class)
         fun provideGarminSendDispatcher(): CoroutineDispatcher =
             Dispatchers.IO.limitedParallelism(1)
     }

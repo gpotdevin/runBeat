@@ -229,6 +229,7 @@ class PlayerRepository @Inject constructor(
             }
             
             @androidx.media3.common.util.UnstableApi
+            @Deprecated("Use onPositionDiscontinuity with PositionInfo instead", ReplaceWith("onPositionDiscontinuity(oldPosition, newPosition, reason)"))
             override fun onPositionDiscontinuity(reason: Int) {
                 updatePlayerState()
             }
@@ -492,7 +493,7 @@ class PlayerRepository @Inject constructor(
         val speed = _playbackSpeed.value
         val divisor = rhythmFactor * speed
         if (divisor <= 0f) return
-        val corrected = (cadenceAvg / divisor).coerceIn(40f, 200f)
+        val corrected = BpmNormalizer.normalize(cadenceAvg / divisor) ?: return
         updateBpmForTrack(trackId, corrected)
     }
     
@@ -679,7 +680,8 @@ class PlayerRepository @Inject constructor(
      * the UI uses to refresh playlist tiles reactively.
      */
     fun updateBpmForTrack(trackId: String, bpm: Float) {
-        val bpmString = bpm.roundToInt().toString()
+        val normalizedBpm = BpmNormalizer.normalize(bpm) ?: return
+        val bpmString = normalizedBpm.roundToInt().toString()
         val updateItem: (MediaItem) -> MediaItem = { item ->
             val extraTrackId = item.mediaMetadata.extras?.getString("trackId")
             if (extraTrackId != trackId) {
@@ -696,7 +698,7 @@ class PlayerRepository @Inject constructor(
             _currentTrack.value = updateItem(current)
         }
         _playlist.value = _playlist.value.map(updateItem)
-        _trackBpms.value = _trackBpms.value + (trackId to bpm)
+        _trackBpms.value = _trackBpms.value + (trackId to normalizedBpm)
     }
 
     /**
@@ -709,6 +711,7 @@ class PlayerRepository @Inject constructor(
             _trackBpms.value[id]?.let { return it }
         }
         return item.mediaMetadata.extras?.getString("bpm")?.toFloatOrNull()
+            ?.let { BpmNormalizer.normalize(it) }
     }
 
     /**

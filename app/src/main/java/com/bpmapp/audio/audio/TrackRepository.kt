@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStream
 import java.io.InputStreamReader
 import javax.inject.Inject
@@ -50,7 +51,7 @@ class TrackRepository @Inject constructor(
      */
     suspend fun addOrUpdateTrack(track: Track): Long {
         return withContext(Dispatchers.IO) {
-            trackDao.insertOrReplace(track)
+            trackDao.insertOrReplace(track.withNormalizedBpm())
         }
     }
     
@@ -59,7 +60,9 @@ class TrackRepository @Inject constructor(
      */
     suspend fun updateBpm(trackId: String, bpm: Float?): Int {
         return withContext(Dispatchers.IO) {
-            trackDao.updateBpm(trackId, bpm)
+            val normalizedBpm = bpm?.let { BpmNormalizer.normalize(it) }
+            if (bpm != null && normalizedBpm == null) return@withContext 0
+            trackDao.updateBpm(trackId, normalizedBpm)
         }
     }
     
@@ -101,90 +104,97 @@ class TrackRepository @Inject constructor(
     
     /**
      * Import tracks from a CSV file
-     * Expected format: relative_path,filename,bpm,file_size_bytes[,title,artist,album]
-     * Example: GoGo_Penguin/A_Humdrum_Star,1-2-Raven-320.mp3,152.0,12166665,Song Title,Artist Name,Album Name
-     * Note: Filenames may be quoted if they contain commas. Fields 5-7 (title, artist, album) are optional.
-     * 
-     * Duplicate detection: If a track with the same filename and file size already exists,
-     * the existing track's metadata will be merged with CSV data and ID3 tags using MetadataMerger.
-     * 
+     * Expected format (matches CsvExporter):
+     *   relativePath,fileName,title,artist,album,genre,bpm,notForRunning,isFavorite,filePath,durationMs
+     * Example:
+     *   Music/Pink Floyd/1969 - More,01 - Cirrus Minor.mp3,Cirrus Minor,Pink Floyd,More,Rock,,0,0,content://media/external/audio/media/1000057268,318222
+     *
+     * The filePath field (index 9) contains the playable URI (content:// or file://).
+     * It is used directly as the track ID so imported tracks remain playable.
+     *
+     * Duplicate detection: Match by track URI first, then filename. Existing
+     * metadata is merged with CSV data using MetadataMerger. Audio files are
+     * not opened for ID3 metadata during CSV import.
+     *
      * @param uri The URI of the CSV file
-     * @param baseDirectory Optional base directory to prepend to relative paths
+     * @param baseDirectory Optional base directory to prepend to relative paths (legacy fallback)
      * @return Number of tracks successfully imported
      */
     suspend fun importFromCsv(uri: Uri, baseDirectory: String? = null): Int = withContext(Dispatchers.IO) {
         var count = 0
         var lineNumber = 0
-        
+
         Log.i(TAG, "Starting CSV import from: $uri")
-        
+
         try {
             val inputStream = context.contentResolver.openInputStream(uri)
             if (inputStream == null) {
                 Log.e(TAG, "Failed to open input stream for CSV: $uri")
                 return@withContext 0
             }
-            
+
             val reader = BufferedReader(InputStreamReader(inputStream))
             var line: String?
             var isHeader = true
-            
+
             while (reader.readLine().also { line = it } != null) {
                 lineNumber++
-                
+
                 if (isHeader) {
                     isHeader = false
                     continue
                 }
-                
+
                 val nonNullLine = line!!
                 val trimmedLine = nonNullLine.trim()
                 if (trimmedLine.isEmpty()) continue
-                
+
                 val track = parseCsvLineSimple(trimmedLine, baseDirectory)
                 if (track != null) {
                     try {
                         Log.d(TAG, "Processing CSV line $lineNumber: ${track.fileName}")
-                        
-                        // Read ID3 tags from the actual file
-                        val id3Data = readId3TagsForTrack(track)
-                        Log.d(TAG, "ID3 data for ${track.fileName}: $id3Data")
-                        
-                        // Convert CSV track data to map for merging
-                        val csvData = createCsvDataMap(track)
-                        
-                        // Check for existing track
-                        val existingTrack = track.fileSizeBytes?.let { fileSize ->
-                            trackDao.findTrackByFilenameAndSize(track.fileName, fileSize)
+
+                        // Match by URI first, then filename for CSV exports whose
+                        // MediaStore IDs differ between devices.
+                        val existingTrack = trackDao.getTrackById(track.id).firstOrNull()
+                            ?: trackDao.findTrackByFilenameOnce(track.fileName)
+
+                        if (existingTrack == null && !isTrackFileAccessible(track)) {
+                            Log.w(TAG, "Skipping CSV track because file is not accessible: ${track.fileName}")
+                            continue
                         }
-                        
+
+                        // CSV import is a separate ingestion path: reconcile only
+                        // CSV data with the existing database, without reading file tags.
+                        val csvData = createCsvDataMap(track)
+
                         val finalTrack = MetadataMerger.mergeIntoTrack(
                             existing = existingTrack,
-                            id3Data = id3Data,
+                            id3Data = emptyMap(),
                             systemData = emptyMap(), // No system data for CSV import
                             csvData = csvData,
                             newId = track.id,
                             relativePath = track.relativePath,
                             fileName = track.fileName,
                             bpmFallback = track.bpm,
-                            fileSizeBytes = track.fileSizeBytes,
+                            fileSizeBytes = existingTrack?.fileSizeBytes,
                             durationMs = track.durationMs,
                             source = TrackSource.APP
-                        )
-                        
+                        ).withNormalizedBpm()
+
                         if (existingTrack != null) {
                             Log.d(TAG, "Found existing track for ${track.fileName}, merging metadata")
                         } else {
                             Log.d(TAG, "Creating new track for ${track.fileName}")
                         }
-                        
+
                         // Save the final track
                         if (existingTrack != null) {
                             trackDao.update(finalTrack)
                         } else {
                             trackDao.insertOrReplace(finalTrack)
                         }
-                        
+
                         Log.d(TAG, "Successfully imported/updated track: ${finalTrack.fileName} with BPM: ${finalTrack.bpm}")
                         count++
                     } catch (e: Exception) {
@@ -194,122 +204,84 @@ class TrackRepository @Inject constructor(
                     Log.w(TAG, "Failed to parse CSV line $lineNumber: $trimmedLine")
                 }
             }
-            
+
             reader.close()
             inputStream.close()
-            
+
             Log.i(TAG, "Successfully imported $count tracks from CSV")
             count
-            
+
         } catch (e: Exception) {
             Log.e(TAG, "Error importing CSV at line $lineNumber", e)
             count
         }
     }
-    
+
     /**
-     * Parse CSV line with proper handling of quoted fields
-     * Format: relative_path,filename,bpm,file_size_bytes[,title,artist,album,genre]
-     * Fields 5-8 (title, artist, album, genre) are optional and will be extracted from filename if not provided
+     * Parse a CSV line in the CsvExporter format:
+     *   relativePath,fileName,title,artist,album,genre,bpm,notForRunning,isFavorite,filePath,durationMs
+     *
+     * Field indices:
+     *   0: relativePath, 1: fileName, 2: title, 3: artist, 4: album, 5: genre,
+     *   6: bpm, 7: notForRunning, 8: isFavorite, 9: filePath, 10: durationMs
+     *
+     * The filePath field (index 9) is used as the track ID because it contains the
+     * playable content:// or file:// URI. If it is empty, a file:// URI is
+     * constructed from relativePath + fileName as a fallback.
      */
     private fun parseCsvLineSimple(line: String, baseDirectory: String? = null): Track? {
         val fields = parseCsvFields(line)
-        
-        if (fields.size < 3) {
+
+        if (fields.size < 2) {
             Log.w(TAG, "CSV line has insufficient fields (${fields.size}): $line")
             return null
         }
-        
+
         val relativePath = fields[0].ifEmpty { "." }
         val fileName = fields[1]
-        
-        val bpm: Float? = try {
-            val parsedBpm = fields[2].toFloat()
-            // Treat 0 or negative BPM as unknown (null) - they are invalid
-            if (parsedBpm <= 0) null else parsedBpm
-        } catch (e: NumberFormatException) {
-            null
+
+        // Metadata fields (indices 2-5), empty when not present
+        val metadataTitle = fields.getOrElse(2) { "" }.ifEmpty {
+            fileName.substringBeforeLast(".").ifEmpty { fileName }
         }
-        
-        val fileSizeBytes: Long? = try {
-            if (fields.size >= 4 && fields[3].isNotEmpty()) {
-                fields[3].toLong()
-            } else {
-                null
+        val metadataArtist = fields.getOrElse(3) { "" }.ifEmpty { null }
+        val metadataAlbum = fields.getOrElse(4) { "" }.ifEmpty { null }
+        val metadataGenre = fields.getOrElse(5) { "" }.ifEmpty { null }
+
+        // BPM at index 6; empty, 0, or negative means unknown
+        val bpm: Float? = fields.getOrElse(6) { "" }.toFloatOrNull()
+            ?.takeIf { it > 0 }
+
+        // notForRunning (7) and isFavorite (8) are exported but not restored on
+        // CSV import; existing database values are preserved during metadata merging.
+
+        // filePath at index 9 is the playable URI; use it as the track ID.
+        // Fall back to constructing a file:// URI from relativePath + fileName.
+        val filePathField = fields.getOrElse(9) { "" }
+        val id = if (filePathField.isNotBlank()) {
+            filePathField
+        } else {
+            val normalizedRelativePath = relativePath.trimEnd('/')
+            val filePath = when {
+                normalizedRelativePath.startsWith("/") -> "$normalizedRelativePath/$fileName"
+                normalizedRelativePath == "." || normalizedRelativePath.isEmpty() ->
+                    baseDirectory?.let { "$it/$fileName" } ?: fileName
+                else -> baseDirectory?.let { "$it/$normalizedRelativePath/$fileName" }
+                    ?: "$normalizedRelativePath/$fileName"
             }
-        } catch (e: NumberFormatException) {
-            null
+            "file://$filePath"
         }
-        
-        // Extract metadata from CSV fields if available (fields 4, 5, 6)
-        // If not provided, extract title from filename
-        val metadataTitle = if (fields.size >= 5 && fields[4].isNotEmpty()) {
-            fields[4]
-        } else {
-            val title = fileName.substringBeforeLast(".")
-            if (title.isNotEmpty()) title else fileName
-        }
-        
-        val metadataArtist = if (fields.size >= 6 && fields[5].isNotEmpty()) {
-            fields[5]
-        } else {
-            null
-        }
-        
-        val metadataAlbum = if (fields.size >= 7 && fields[6].isNotEmpty()) {
-            fields[6]
-        } else {
-            null
-        }
-        
-        val metadataGenre = if (fields.size >= 8 && fields[7].isNotEmpty()) {
-            fields[7]
-        } else {
-            null
-        }
-        
-        // Construct proper file URI
-        // Check if relativePath is already an absolute path
-        val isAbsolutePath = relativePath.startsWith("/")
-        
-        // Normalize relativePath to remove trailing slashes
-        val normalizedRelativePath = if (relativePath.endsWith("/")) {
-            relativePath.dropLast(1)
-        } else {
-            relativePath
-        }
-        
-        val filePath = if (isAbsolutePath) {
-            // Use relativePath as absolute path
-            if (normalizedRelativePath == "/") {
-                "/$fileName"
-            } else {
-                "$normalizedRelativePath/$fileName"
-            }
-        } else if (normalizedRelativePath == "." || normalizedRelativePath.isEmpty()) {
-            if (baseDirectory != null) {
-                "$baseDirectory/$fileName"
-            } else {
-                fileName
-            }
-        } else {
-            if (baseDirectory != null) {
-                "$baseDirectory/$normalizedRelativePath/$fileName"
-            } else {
-                "$normalizedRelativePath/$fileName"
-            }
-        }
-        
-        // Create file URI for the track ID
-        val id = "file://$filePath"
-        
+
+        // durationMs at index 10
+        val durationMs = fields.getOrElse(10) { "" }.toLongOrNull()
+
         return Track(
             id = id,
-            relativePath = normalizedRelativePath,
+            relativePath = relativePath.trimEnd('/'),
             fileName = fileName,
             bpm = bpm,
-            fileSizeBytes = fileSizeBytes,
-            durationMs = null,
+            fileSizeBytes = null, // not exported; filled from existing track or system scan
+            durationMs = durationMs,
             source = TrackSource.APP,
             metadataTitle = metadataTitle,
             metadataArtist = metadataArtist,
@@ -355,6 +327,21 @@ class TrackRepository @Inject constructor(
         return fields
     }
     
+    /**
+     * Check whether a CSV track can be resolved to an existing audio file.
+     * Existing database tracks are merged without this check; it is only used
+     * to avoid inserting new rows for missing files.
+     */
+    internal fun isTrackFileAccessible(track: Track): Boolean {
+        val uri = Uri.parse(track.id)
+        return when (uri.scheme) {
+            "content" -> UriUtils.existsInMediaStore(context, uri) ||
+                UriUtils.getFilePath(context, uri)?.let { File(it).exists() } == true
+            "file" -> uri.path?.let { File(it).exists() } == true
+            else -> File(track.id).exists()
+        }
+    }
+
     /**
      * Read ID3 metadata tags from the actual audio file for a track
      * 
@@ -417,7 +404,7 @@ class TrackRepository @Inject constructor(
             id = filePath,
             relativePath = relativePath,
             fileName = fileName,
-            bpm = bpm,
+            bpm = bpm?.let { BpmNormalizer.normalize(it) },
             fileSizeBytes = fileSizeBytes,
             durationMs = durationMs,
             source = source,
@@ -433,10 +420,10 @@ class TrackRepository @Inject constructor(
     /**
      * Add a track from the system library, merging metadata from all sources.
      * 
-     * If a track with the same filename and file size already exists (e.g. imported
-     * from CSV), the existing metadata is merged with ID3 tags and system library
-     * data, preserving BPM and favorites while filling in genre/artist/album from
-     * the system library when the CSV did not provide them.
+     * Existing tracks are matched by URI first, then by filename and file size,
+     * with a filename fallback for CSV imports whose MediaStore IDs differ.
+     * Their metadata is merged with ID3 tags and system library data, preserving
+     * BPM and favorites while filling in genre/artist/album when needed.
      * 
      * @param track The system library track to add
      * @return true if the track was added or updated successfully
@@ -455,9 +442,11 @@ class TrackRepository @Inject constructor(
                     "trackNumber" to track.metadataTrackNumber
                 )
                 
-                val existingTrack = track.fileSizeBytes?.let { fileSize ->
-                    trackDao.findTrackByFilenameAndSize(track.fileName, fileSize)
-                }
+                val existingTrack = trackDao.getTrackById(track.id).firstOrNull()
+                    ?: track.fileSizeBytes?.let { fileSize ->
+                        trackDao.findTrackByFilenameAndSize(track.fileName, fileSize)
+                    }
+                    ?: trackDao.findTrackByFilenameOnce(track.fileName)
                 
                 val finalTrack = MetadataMerger.mergeIntoTrack(
                     existing = existingTrack,
@@ -471,7 +460,7 @@ class TrackRepository @Inject constructor(
                     fileSizeBytes = track.fileSizeBytes,
                     durationMs = track.durationMs,
                     source = track.source
-                )
+                ).withNormalizedBpm()
                 
                 if (existingTrack != null) {
                     trackDao.update(finalTrack)
@@ -678,4 +667,7 @@ class TrackRepository @Inject constructor(
     fun hasLegacyStoragePermission(): Boolean {
         return com.bpmapp.audio.util.PermissionUtils.hasLegacyStoragePermission(context)
     }
+
+    private fun Track.withNormalizedBpm(): Track =
+        copy(bpm = bpm?.let { BpmNormalizer.normalize(it) })
 }

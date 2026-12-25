@@ -47,6 +47,7 @@ import com.bpmapp.audio.BuildConfig
 import com.bpmapp.audio.R
 import com.bpmapp.audio.audio.garmin.GarminConnectionState
 import com.bpmapp.audio.ui.theme.AppSpacing
+import com.bpmapp.audio.util.PermissionUtils
 import com.bpmapp.audio.viewmodel.LibraryViewModel
 import com.bpmapp.audio.viewmodel.SettingsViewModel
 import kotlinx.coroutines.launch
@@ -104,16 +105,43 @@ fun SettingsScreen(
         csvImportError?.let { snackbarHostState.showSnackbar(it) }
     }
     
+    var csvImportPendingPermission by remember { mutableStateOf(false) }
     val csvImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri?.let {
-            // Take persistable permission so the URI remains readable
-            context.contentResolver.takePersistableUriPermission(
-                it,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-            libVm.importFromCsv(it)
+            if (PermissionUtils.hasReadMediaAudioPermission(context)) {
+                // Take persistable permission so the URI remains readable.
+                context.contentResolver.takePersistableUriPermission(
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                libVm.importFromCsv(it)
+            } else {
+                libVm.setError(context.getString(R.string.error_permission_denied_csv_import))
+            }
+        }
+    }
+    val csvImportPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val shouldOpenPicker = csvImportPendingPermission
+        csvImportPendingPermission = false
+        if (shouldOpenPicker) {
+            if (granted && PermissionUtils.hasReadMediaAudioPermission(context)) {
+                csvImportLauncher.launch(arrayOf("*/*"))
+            } else {
+                libVm.setError(context.getString(R.string.error_permission_denied_csv_import))
+            }
+        }
+    }
+
+    fun requestCsvImport() {
+        if (PermissionUtils.hasReadMediaAudioPermission(context)) {
+            csvImportLauncher.launch(arrayOf("*/*"))
+        } else {
+            csvImportPendingPermission = true
+            csvImportPermissionLauncher.launch(PermissionUtils.requiredReadMediaAudioPermission())
         }
     }
     
@@ -279,7 +307,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_import_csv_title),
                     description = stringResource(R.string.settings_import_csv_desc)
                 ) {
-                    TextButton(onClick = { csvImportLauncher.launch(arrayOf("*/*")) }) {
+                    TextButton(onClick = { requestCsvImport() }) {
                         Text(
                             text = stringResource(R.string.settings_import_button),
                             style = MaterialTheme.typography.bodyMedium,

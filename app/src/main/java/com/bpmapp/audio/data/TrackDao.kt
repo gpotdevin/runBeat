@@ -105,4 +105,10 @@ interface TrackDao {
      */
     @Query("SELECT * FROM tracks WHERE fileName = :fileName AND fileSizeBytes = :fileSizeBytes LIMIT 1")
     suspend fun findTrackByFilenameAndSize(fileName: String, fileSizeBytes: Long): Track?
+
+    /**
+     * Find a track by filename only (for CSV import where file size is not exported)
+     */
+    @Query("SELECT * FROM tracks WHERE fileName = :fileName LIMIT 1")
+    suspend fun findTrackByFilenameOnce(fileName: String): Track?
 }

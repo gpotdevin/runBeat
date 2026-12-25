@@ -93,12 +93,14 @@ class MetadataEditor(private val context: Context) {
      * @return the detailed [TagWriteResult] describing success or the failure reason
      */
     suspend fun saveBpmToFile(uri: Uri, bpm: Float): TagWriteResult {
+        val normalizedBpm = BpmNormalizer.normalize(bpm)
+            ?: return TagWriteResult.Other("Invalid BPM: $bpm")
         if (!isUriWritableNow(uri)) {
             Log.w(TAG, "No write access to file: $uri")
             return TagWriteResult.NoWritePermission(uri)
         }
         return try {
-            writeTagsToUri(uri, bpm = bpm, flags = null)
+            writeTagsToUri(uri, bpm = normalizedBpm, flags = null)
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException while saving BPM to file: $uri", e)
             TagWriteResult.SecurityError(e.message)
@@ -148,12 +150,14 @@ class MetadataEditor(private val context: Context) {
         notForRunning: Boolean,
         isFavorite: Boolean
     ): TagWriteResult {
+        val normalizedBpm = BpmNormalizer.normalize(bpm)
+            ?: return TagWriteResult.Other("Invalid BPM: $bpm")
         if (!isUriWritableNow(uri)) {
             Log.w(TAG, "No write access to file: $uri")
             return TagWriteResult.NoWritePermission(uri)
         }
         return try {
-            writeTagsToUri(uri, bpm = bpm, flags = notForRunning to isFavorite)
+            writeTagsToUri(uri, bpm = normalizedBpm, flags = notForRunning to isFavorite)
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException while saving BPM+flags to file: $uri", e)
             TagWriteResult.SecurityError(e.message)

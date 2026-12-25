@@ -247,6 +247,8 @@ fun LibraryScreen(
     var showMetadataSaveConfirmDialog by remember { mutableStateOf(false) }
     var showScanLibraryOfferDialog by remember { mutableStateOf(false) }
     var selectedTrackForMetadata by remember { mutableStateOf<Track?>(null) }
+    var showEditBpmDialog by remember { mutableStateOf(false) }
+    var editBpmInput by remember { mutableStateOf("") }
     
     // Playlist dialog state
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
@@ -1390,9 +1392,9 @@ fun LibraryScreen(
                              },
                              onPlay = { onPlayTrack(track) },
                              onEditBpm = {
-                                 // TODO: Implement Edit BPM functionality
                                  selectedTrackForMetadata = track
-                                 // For now, just show a message or open edit dialog
+                                 editBpmInput = track.bpm?.toString() ?: ""
+                                 showEditBpmDialog = true
                              },
                              onDelete = { 
                                  viewModel.deleteTrack(track.id)
@@ -1758,6 +1760,78 @@ onAddToPlaylist = {
         )
     }
     
+    // Edit BPM dialog
+    if (showEditBpmDialog && selectedTrackForMetadata != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showEditBpmDialog = false
+                selectedTrackForMetadata = null
+                editBpmInput = ""
+            },
+            title = {
+                Text(
+                    stringResource(R.string.dialog_edit_bpm_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        selectedTrackForMetadata?.metadataTitle
+                            ?: selectedTrackForMetadata?.fileName
+                            ?: stringResource(R.string.trackcard_unknown),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    selectedTrackForMetadata?.metadataArtist?.let { artist ->
+                        Text(
+                            artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(AppSpacing.sm))
+                    OutlinedTextField(
+                        value = editBpmInput,
+                        onValueChange = { editBpmInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.dialog_bpm_label)) },
+                        placeholder = { Text(stringResource(R.string.dialog_bpm_hint)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val bpm = editBpmInput.trim().toFloatOrNull()
+                        selectedTrackForMetadata?.let { track ->
+                            viewModel.updateTrackBpm(track.id, bpm)
+                        }
+                        showEditBpmDialog = false
+                        selectedTrackForMetadata = null
+                        editBpmInput = ""
+                    },
+                    enabled = editBpmInput.trim().toFloatOrNull() != null || editBpmInput.isBlank()
+                ) {
+                    Text(stringResource(R.string.dialog_save))
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = {
+                        showEditBpmDialog = false
+                        selectedTrackForMetadata = null
+                        editBpmInput = ""
+                    }
+                ) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            }
+        )
+    }
+
     // Create / Rename playlist dialog
     if (showCreatePlaylistDialog || playlistBeingRenamed != null) {
         val isRenaming = playlistBeingRenamed != null

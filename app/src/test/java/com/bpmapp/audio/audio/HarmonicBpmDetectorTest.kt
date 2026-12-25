@@ -5,7 +5,7 @@ package com.bpmapp.audio.audio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -39,8 +39,8 @@ class HarmonicBpmDetectorTest {
 
     @Test
     fun testConstants_AreDefined() {
-        assertEquals("MIN_BPM should be 40", 40.0f, HarmonicBpmDetector.MIN_BPM)
-        assertEquals("MAX_BPM should be 200", 200.0f, HarmonicBpmDetector.MAX_BPM)
+        assertEquals("MIN_BPM should be 60", 60.0f, HarmonicBpmDetector.MIN_BPM)
+        assertEquals("MAX_BPM should be 190", 190.0f, HarmonicBpmDetector.MAX_BPM)
         assertEquals("DEFAULT_SAMPLE_RATE should be 44100",
             44100, HarmonicBpmDetector.DEFAULT_SAMPLE_RATE)
     }
@@ -68,27 +68,13 @@ class HarmonicBpmDetectorTest {
 
     @Test
     fun testBpmRange_Minimum() {
-        val result = HarmonicBpmDetector.DetectionResult(
-            bpm = 30.0f, // Below minimum
-            confidence = 0.8f,
-            isAmbiguous = false
-        )
-        
-        // The BPM should be clamped when used through the API
-        val clamped = result.bpm.coerceIn(HarmonicBpmDetector.MIN_BPM, HarmonicBpmDetector.MAX_BPM)
-        assertEquals("BPM should be clamped to minimum", HarmonicBpmDetector.MIN_BPM, clamped)
+        assertEquals(60.0f, BpmNormalizer.normalize(60.0f)!!, 0.001f)
+        assertNull(BpmNormalizer.normalize(30.0f))
     }
 
     @Test
     fun testBpmRange_Maximum() {
-        val result = HarmonicBpmDetector.DetectionResult(
-            bpm = 300.0f, // Above maximum
-            confidence = 0.8f,
-            isAmbiguous = false
-        )
-        
-        // The BPM should be clamped when used through the API
-        val clamped = result.bpm.coerceIn(HarmonicBpmDetector.MIN_BPM, HarmonicBpmDetector.MAX_BPM)
-        assertEquals("BPM should be clamped to maximum", HarmonicBpmDetector.MAX_BPM, clamped)
+        assertEquals(100.0f, BpmNormalizer.normalize(200.0f)!!, 0.001f)
+        assertEquals(150.0f, BpmNormalizer.normalize(300.0f)!!, 0.001f)
     }
 }

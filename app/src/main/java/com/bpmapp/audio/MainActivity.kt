@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
                             if (!autoScanRequested) return@LaunchedEffect
                             if (!prefs.getBoolean("auto_scan_on_startup", true)) return@LaunchedEffect
                             val runbeatPrefs = context.getSharedPreferences("runbeat", Context.MODE_PRIVATE)
+                            if (runbeatPrefs.getBoolean("scan_offer_dismissed", false)) return@LaunchedEffect
                             if (runbeatPrefs.getBoolean("has_scanned_library", false)) return@LaunchedEffect
                             if (!PermissionUtils.hasReadMediaAudioPermission(context)) return@LaunchedEffect
                             val tracks = libraryViewModel.allTracks.firstOrNull() ?: emptyList()
@@ -1198,7 +1199,7 @@ fun PlaylistSection(
                     itemsIndexed(
                         items = mediaItems,
                         key = { _, it -> it.mediaMetadata.extras?.getString("trackId") ?: it.toString() }
-                    ) { index, mediaItem ->
+                    ) { _, mediaItem ->
                         // Resolve BPM for this track: in-session map first (reactively
                         // refreshed after analysis), then MediaItem extras as a fallback.
                         val trackId = mediaItem.mediaMetadata.extras?.getString("trackId")

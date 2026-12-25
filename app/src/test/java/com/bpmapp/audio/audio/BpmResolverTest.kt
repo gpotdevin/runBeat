@@ -103,4 +103,60 @@ class BpmResolverTest {
         assertEquals(100.0f, result[t1.id]!!, 0.01f)
         assertNull(result[t2.id])
     }
+
+    @Test
+    fun resolveBpmForTrack_normalizesKnownBpmAndPersists() = runTest {
+        val t = track(bpm = 200.0f)
+
+        val result = resolver.resolveBpmForTrack(t)
+
+        assertEquals(100.0f, result!!, 0.01f)
+        verifyBlocking(trackRepository) {
+            updateBpm(t.id, 100.0f)
+        }
+    }
+
+    @Test
+    fun resolveBpmForTrack_normalizesId3BpmBeforePersisting() = runTest {
+        val t = track(bpm = null)
+        wheneverBlocking {
+            metadataEditor.readBpmFromFile(any())
+        }.thenReturn(264.56f)
+
+        val result = resolver.resolveBpmForTrack(t)
+
+        assertEquals(132.28f, result!!, 0.01f)
+        verifyBlocking(trackRepository) {
+            updateBpm(t.id, result)
+        }
+    }
+
+    @Test
+    fun resolveBpmForTrack_outOfRangeKnownBpmPrefersFileDetection() = runTest {
+        val t = track(bpm = 200.0f)
+        wheneverBlocking {
+            metadataEditor.readBpmFromFile(any())
+        }.thenReturn(264.56f)
+
+        val result = resolver.resolveBpmForTrack(t)
+
+        assertEquals(132.28f, result!!, 0.01f)
+        verifyBlocking(trackRepository) {
+            updateBpm(t.id, result)
+        }
+    }
+
+    @Test
+    fun resolveBpmForTrack_forceDetectionFailureDoesNotReturnKnownBpm() = runTest {
+        val t = track(bpm = 136.0f)
+        wheneverBlocking {
+            metadataEditor.readBpmFromFile(any())
+        }.thenReturn(136.0f)
+
+        val result = resolver.resolveBpmForTrack(t, forceFileBpm = true)
+
+        assertNull(result)
+        verifyBlocking(metadataEditor, never()) { readBpmFromFile(any()) }
+        verifyBlocking(trackRepository, never()) { updateBpm(any(), any()) }
+    }
 }

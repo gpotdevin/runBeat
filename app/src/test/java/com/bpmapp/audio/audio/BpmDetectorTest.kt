@@ -35,8 +35,8 @@ class BpmDetectorTest {
     @Test
     fun testBpmConstants_AreDefined() {
         // Test that BPM constants are defined correctly
-        assertEquals("MIN_BPM should be 40", 40f, BpmDetector.MIN_BPM)
-        assertEquals("MAX_BPM should be 200", 200f, BpmDetector.MAX_BPM)
+        assertEquals("MIN_BPM should be 60", 60f, BpmDetector.MIN_BPM)
+        assertEquals("MAX_BPM should be 190", 190f, BpmDetector.MAX_BPM)
     }
     
     // ==================== Tap-to-Beat Tests ====================
@@ -91,43 +91,30 @@ class BpmDetectorTest {
         assertNotNull("Result should not be null", result)
         // Average interval = (400 + 600 + 400) / 3 = 466.67ms
         // BPM = 60000 / 466.67 ≈ 128.57
-        val expectedBpm = (60000.0 / 466.67).toInt()
         assertEquals("BPM should be approximately 129", 129.0, (result ?: 0).toDouble(), 1.0)
     }
 
     @Test
-    fun testDetectBpmFromTaps_MinBPMClamping() {
-        // Test that BPM is clamped to minimum (40 BPM)
-        // 60000 / 1500 = 40 BPM (exactly at minimum)
-        val result = bpmDetector.detectBpmFromTaps(listOf(1500L, 1500L, 1500L))
+    fun testDetectBpmFromTaps_HighBpmIsDivided() {
+        // 60000 / 300 = 200 BPM; store 100 BPM for 2x cadence adaptation.
+        val result = bpmDetector.detectBpmFromTaps(listOf(300L, 300L, 300L))
         assertNotNull("Result should not be null", result)
-        assertEquals("BPM should be clamped to minimum 40", 40, result)
+        assertEquals("BPM should be divided to 100", 100, result)
     }
 
     @Test
-    fun testDetectBpmFromTaps_MaxBPMClamping() {
-        // Test that BPM is clamped to maximum (200 BPM)
-        // 60000 / 300 = 200 BPM (exactly at maximum)
-        val result = bpmDetector.detectBpmFromTaps(listOf(300L, 300L, 300L))
+    fun testDetectBpmFromTaps_AboveMaximumIsDivided() {
+        // 60000 / 200 = 300 BPM; store 150 BPM for 2x cadence adaptation.
+        val result = bpmDetector.detectBpmFromTaps(listOf(200L, 200L, 200L))
         assertNotNull("Result should not be null", result)
-        assertEquals("BPM should be clamped to maximum 200", 200, result)
+        assertEquals("BPM should be divided to 150", 150, result)
     }
 
     @Test
     fun testDetectBpmFromTaps_BelowMinBPM() {
-        // Test with intervals that would give BPM below minimum
-        // 60000 / 2000 = 30 BPM (below minimum of 40)
+        // 60000 / 2000 = 30 BPM, which is outside the storable range.
         val result = bpmDetector.detectBpmFromTaps(listOf(2000L, 2000L, 2000L))
-        assertNotNull("Result should not be null", result)
-        assertEquals("BPM should be clamped to minimum 40", 40, result)
+        assertNull("BPM below 60 should be rejected", result)
     }
 
-    @Test
-    fun testDetectBpmFromTaps_AboveMaxBPM() {
-        // Test with intervals that would give BPM above maximum
-        // 60000 / 200 = 300 BPM (above maximum of 200)
-        val result = bpmDetector.detectBpmFromTaps(listOf(200L, 200L, 200L))
-        assertNotNull("Result should not be null", result)
-        assertEquals("BPM should be clamped to maximum 200", 200, result)
-    }
 }

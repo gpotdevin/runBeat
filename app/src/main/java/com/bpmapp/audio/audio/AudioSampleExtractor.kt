@@ -367,9 +367,6 @@ class AudioSampleExtractor(private val context: Context) {
                             outputDone = true
                         }
                     }
-                    outputBufferIndex == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED -> {
-                        Log.d(TAG, "Output buffers changed")
-                    }
                     outputBufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val newFormat = mediaCodec.outputFormat
                         outputSampleRate = newFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, fileSampleRate)

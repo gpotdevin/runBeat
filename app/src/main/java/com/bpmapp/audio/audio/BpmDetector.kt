@@ -10,9 +10,9 @@ package com.bpmapp.audio.audio
 class BpmDetector {
     
     companion object {
-        // Typical BPM range for music
-        const val MIN_BPM = 40f
-        const val MAX_BPM = 200f
+        // Stored BPM range used by cadence adaptation
+        const val MIN_BPM = 60f
+        const val MAX_BPM = 190f
     }
     
     /**
@@ -27,7 +27,7 @@ class BpmDetector {
         
         val avgInterval = tapIntervalsMs.average()
         val bpm = (60000.0 / avgInterval).toInt()
-        
-        return bpm.coerceIn(MIN_BPM.toInt(), MAX_BPM.toInt())
+        val normalizedBpm = BpmNormalizer.normalize(bpm.toFloat()) ?: return null
+        return normalizedBpm.toInt()
     }
 }

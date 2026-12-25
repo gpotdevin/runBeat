@@ -199,6 +199,11 @@
     <string name="dialog_save_bpm_body">Save BPM %1$s to file metadata for:</string>
     <string name="dialog_save">Save</string>
 
+    <!-- Library dialogs — Edit BPM -->
+    <string name="dialog_edit_bpm_title">Edit BPM</string>
+    <string name="dialog_bpm_label">BPM</string>
+    <string name="dialog_bpm_hint">Enter BPM value (e.g. 128.5) or leave blank to clear</string>
+
     <!-- Library dialogs — Create / Rename Playlist -->
     <string name="dialog_rename_playlist">Rename Playlist</string>
     <string name="dialog_new_playlist">New Playlist</string>
@@ -376,6 +381,7 @@
 
     <!-- ==================== Error Messages (ViewModel) ==================== -->
     <string name="error_permission_denied_scan">Permission denied. Cannot scan music library without storage permission.</string>
+    <string name="error_permission_denied_csv_import">Permission denied. Cannot import CSV without library access.</string>
     <string name="error_write_access_denied">Could not get write access to the selected files. BPM was saved to the library only.</string>
     <string name="error_no_tracks_imported">No tracks were imported. Please check the CSV file format.</string>
     <string name="error_failed_import_csv">Failed to import CSV: %1$s</string>
@@ -383,6 +389,7 @@
     <string name="error_no_tracks_found">No tracks found in system music library</string>
     <string name="error_failed_scan_library">Failed to scan system library: %1$s</string>
     <string name="error_failed_update_bpm">Failed to update BPM: %1$s</string>
+    <string name="error_invalid_bpm_range">BPM must be between 60 and 190</string>
     <string name="error_failed_delete_track">Failed to delete track: %1$s</string>
     <string name="error_failed_delete_tracks">Failed to delete tracks: %1$s</string>
     <string name="error_failed_update_favorite">Failed to update favorite: %1$s</string>

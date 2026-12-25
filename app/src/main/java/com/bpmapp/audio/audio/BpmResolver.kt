@@ -34,29 +34,36 @@ class BpmResolver @Inject constructor(
      * Resolve the BPM for a single track, saving any newly found value to the database.
      *
      * @param track The track to resolve BPM for
-     * @param forceFileBpm When true, re-read ID3 tags/detection even if the database
-     *        already has a BPM (used to refresh stale values)
+     * @param forceFileBpm When true, bypass the database and ID3 values and run
+     *        automatic detection. Returns null if detection fails.
      * @return The resolved BPM, or null if it could not be determined
      */
     suspend fun resolveBpmForTrack(track: Track, forceFileBpm: Boolean = false): Float? {
-        val knownBpm = track.bpm?.takeIf { it > 0 }
-        if (!forceFileBpm && knownBpm != null) {
+        val rawKnownBpm = track.bpm?.takeIf { it > 0 }
+        val knownBpm = rawKnownBpm?.let { BpmNormalizer.normalize(it) }
+        if (!forceFileBpm && knownBpm != null && knownBpm == rawKnownBpm) {
+            if (knownBpm != rawKnownBpm) {
+                persistBpm(track.id, knownBpm)
+            }
             return knownBpm
         }
 
-        val id3Bpm = readBpmFromId3(track)
+        val id3Bpm = if (forceFileBpm) null else readBpmFromId3(track)?.let { BpmNormalizer.normalize(it) }
         if (id3Bpm != null) {
             persistBpm(track.id, id3Bpm)
             return id3Bpm
         }
 
-        val detectedBpm = detectBpmAutomatically(track)
+        val detectedBpm = detectBpmAutomatically(track)?.let { BpmNormalizer.normalize(it) }
         if (detectedBpm != null) {
             persistBpm(track.id, detectedBpm)
             return detectedBpm
         }
 
-        return knownBpm
+        if (!forceFileBpm && knownBpm != null && knownBpm != rawKnownBpm) {
+            persistBpm(track.id, knownBpm)
+        }
+        return if (forceFileBpm) null else knownBpm
     }
 
     /**
@@ -105,9 +112,11 @@ class BpmResolver @Inject constructor(
     }
 
     private suspend fun detectBpmAutomatically(track: Track): Float? {
+        val resolved = resolveLocalAudioPath(track) ?: return null
+        val path = resolved.path
+        val isTempFile = resolved.isTempFile
+
         return try {
-            val path = resolveLocalAudioPath(track) ?: return null
-            
             // Use harmonic BPM detector with octave handling
             val harmonicDetector = HarmonicBpmDetector()
             harmonicDetector.initializeWithContext(context)
@@ -153,23 +162,40 @@ class BpmResolver @Inject constructor(
         } catch (e: Exception) {
             Log.w(TAG, "Automatic BPM detection failed for ${track.fileName}", e)
             null
+        } finally {
+            // Clean up temp file if one was created
+            if (isTempFile) {
+                File(path).delete()
+            }
         }
     }
+
+    /**
+     * Result of resolving a track to a locally readable file path.
+     * @param path The file path
+     * @param isTempFile True if this is a temporary copy that should be deleted after use
+     */
+    private data class ResolvedPath(val path: String, val isTempFile: Boolean)
 
     /**
      * Resolves the track to a real, locally readable file path so both MediaCodec
      * extraction and the native Aubio fallback get a path they can actually open.
      */
-    private fun resolveLocalAudioPath(track: Track): String? {
+    private fun resolveLocalAudioPath(track: Track): ResolvedPath? {
         if (track.id.startsWith("file://")) {
-            return track.id.removePrefix("file://").takeIf { File(it).exists() }
+            val path = track.id.removePrefix("file://")
+            return if (File(path).exists()) ResolvedPath(path, false) else null
         }
         val uri = Uri.parse(track.id)
         if (uri.scheme == "content") {
-            return UriUtils.getFilePath(context, uri)?.takeIf { File(it).exists() }
-                ?: UriUtils.copyUriToTempFile(context, uri, getExtension(track))
+            val directPath = UriUtils.getFilePath(context, uri)?.takeIf { File(it).exists() }
+            if (directPath != null) {
+                return ResolvedPath(directPath, false)
+            }
+            val tempPath = UriUtils.copyUriToTempFile(context, uri, getExtension(track))
+            return tempPath?.let { ResolvedPath(it, true) }
         }
-        return track.id
+        return ResolvedPath(track.id, false)
     }
 
     private fun getExtension(track: Track): String {
@@ -180,9 +206,10 @@ class BpmResolver @Inject constructor(
     }
 
     private suspend fun persistBpm(trackId: String, bpm: Float) {
+        val normalizedBpm = BpmNormalizer.normalize(bpm) ?: return
         try {
-            trackRepository.updateBpm(trackId, bpm)
-            Log.i(TAG, "Saved BPM $bpm to database for track $trackId")
+            trackRepository.updateBpm(trackId, normalizedBpm)
+            Log.i(TAG, "Saved BPM $normalizedBpm to database for track $trackId")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to persist BPM for track $trackId", e)
         }

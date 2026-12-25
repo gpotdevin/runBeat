@@ -26,10 +26,6 @@ class AubioBpmDetector {
         const val DEFAULT_SAMPLE_RATE = 44100
         const val TARGET_SAMPLE_RATE = 44100
         
-        // Minimum valid BPM
-        private const val MIN_BPM = 40.0f
-        private const val MAX_BPM = 200.0f
-        
         init {
             // Load the aubio library first (dependency of aubio-bpm-jni)
             System.loadLibrary("aubio")
@@ -123,20 +119,20 @@ class AubioBpmDetector {
             }
 
             if (bpm > 0) {
-                return bpm.coerceIn(MIN_BPM, MAX_BPM)
+                return bpm
             }
 
             // Last resort: direct file detection (only works for formats aubio can
             // open natively, e.g. WAV; typically fails for MP3/AAC without FFmpeg).
             Log.w(TAG, "Segment detection produced no BPM for $audioPath; trying direct file read")
             val rawBpm = detectBpmFromFileOptimized(audioPath)
-            if (rawBpm > 0) rawBpm.coerceIn(MIN_BPM, MAX_BPM) else 0.0f
+            if (rawBpm > 0) rawBpm else 0.0f
 
         } catch (e: Exception) {
             Log.e(TAG, "Error detecting BPM from file segment", e)
             // Fall back to direct file detection
             val rawBpm = detectBpmFromFileOptimized(audioPath)
-            if (rawBpm > 0) rawBpm.coerceIn(MIN_BPM, MAX_BPM) else 0.0f
+            if (rawBpm > 0) rawBpm else 0.0f
         }
     }
 
@@ -147,8 +143,8 @@ class AubioBpmDetector {
         }
         val rawBpm = detectBpmFromSamples(decoded.samples, decoded.sampleRate)
         return if (rawBpm > 0) {
-            Log.d(TAG, "Segment detection: ${rawBpm.coerceIn(MIN_BPM, MAX_BPM)} BPM for $path")
-            rawBpm.coerceIn(MIN_BPM, MAX_BPM)
+            Log.d(TAG, "Segment detection: ${rawBpm} BPM for $path")
+            rawBpm
         } else {
             0.0f
         }
@@ -160,7 +156,7 @@ class AubioBpmDetector {
     fun detectBpmFromSamples(samples: FloatArray, sampleRate: Int): Float {
         val rawBpm = nativeDetectBpmFromSamples(samples, samples.size, sampleRate)
         return if (rawBpm > 0) {
-            rawBpm.coerceIn(MIN_BPM, MAX_BPM)
+            rawBpm
         } else {
             0.0f
         }
@@ -176,7 +172,7 @@ class AubioBpmDetector {
         val hopSize = 1024
         val rawBpm = nativeDetectBpm(audioPath, sampleRate, hopSize, bufferSize)
         return if (rawBpm > 0) {
-            rawBpm.coerceIn(MIN_BPM, MAX_BPM)
+            rawBpm
         } else {
             0.0f
         }

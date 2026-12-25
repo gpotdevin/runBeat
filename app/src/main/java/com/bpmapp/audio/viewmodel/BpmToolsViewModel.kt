@@ -8,6 +8,7 @@ import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import com.bpmapp.audio.audio.BpmNormalizer
 import com.bpmapp.audio.audio.BpmResolver
 import com.bpmapp.audio.audio.CadenceMatcher
 import com.bpmapp.audio.audio.PlayerRepository
@@ -233,12 +234,10 @@ class BpmToolsViewModel @Inject constructor(
         val speed = playerRepository.playbackSpeed.value
         val correction = if (speed.isFinite() && speed > 0f) speed else 1f
         val bpm = (60000.0 / avgInterval / correction).toInt()
-        
-        // Only update if BPM is in reasonable range
-        if (bpm in 40..200) {
-            _detectedBpm.value = bpm
-            _detectedFromTap.value = true
-        }
+        val normalizedBpm = BpmNormalizer.normalize(bpm.toFloat()) ?: return
+
+        _detectedBpm.value = normalizedBpm.toInt()
+        _detectedFromTap.value = true
     }
     
     fun clearDetectedBpm() {
@@ -250,7 +249,7 @@ class BpmToolsViewModel @Inject constructor(
     private fun currentTrackId(): String? {
         val mediaItem = playerRepository.currentTrack.value ?: return null
         val mediaUri = mediaItem.localConfiguration?.uri ?: return null
-        val rawTrackId = mediaItem.mediaMetadata?.extras?.getString("trackId")
+        val rawTrackId = mediaItem.mediaMetadata.extras?.getString("trackId")
         return rawTrackId?.takeIf { it.isNotBlank() } ?: mediaUri.toString()
     }
 
@@ -288,7 +287,7 @@ class BpmToolsViewModel @Inject constructor(
             _errorMessage.value = null
             
             try {
-                val rawTrackId = mediaItem.mediaMetadata?.extras?.getString("trackId")
+                val rawTrackId = mediaItem.mediaMetadata.extras?.getString("trackId")
                 val trackId = rawTrackId?.takeIf { it.isNotBlank() } ?: mediaUri.toString()
                 val track = trackRepository.getTrackById(trackId).firstOrNull()
                     ?: Track(
@@ -327,7 +326,7 @@ class BpmToolsViewModel @Inject constructor(
     
     fun saveManualBpm() {
         _manualBpmInput.value.toIntOrNull()?.let { bpm ->
-            if (bpm in 40..200) {
+            if (BpmNormalizer.isValidStoredBpm(bpm.toFloat())) {
                 setCurrentTrackBpm(bpm.toFloat())
                 _detectedBpm.value = bpm
                 val trackId = currentTrackId()

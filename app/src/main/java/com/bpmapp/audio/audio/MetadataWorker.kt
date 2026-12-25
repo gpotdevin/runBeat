@@ -81,7 +81,7 @@ class MetadataWorker(
             // Process each track in the batch
             val trackJobs = batch.map { track ->
                 async {
-                    processSingleTrack(track, batchIndex, batchSuccess, batchFailed)
+                    processSingleTrack(track, batchSuccess, batchFailed)
                 }
             }
             
@@ -112,7 +112,6 @@ class MetadataWorker(
      */
     private suspend fun processSingleTrack(
         track: com.bpmapp.audio.data.Track,
-        batchIndex: Int,
         batchSuccess: AtomicInteger,
         batchFailed: AtomicInteger
     ) = withContext(dispatcher) {

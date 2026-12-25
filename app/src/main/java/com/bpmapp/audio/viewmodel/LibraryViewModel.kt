@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import com.bpmapp.audio.audio.BpmNormalizer
 import com.bpmapp.audio.audio.BpmResolver
 import com.bpmapp.audio.audio.CadenceMatcher
 import com.bpmapp.audio.audio.CsvExporter
@@ -37,7 +38,9 @@ import com.bpmapp.audio.data.TrackSource
 import com.bpmapp.audio.util.WriteAccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -71,6 +74,8 @@ class LibraryViewModel @Inject constructor(
     
     private val trackDao = appDatabase.trackDao()
     private val playlistDao: PlaylistDao = appDatabase.playlistDao()
+    private var libraryScanJob: Job? = null
+    private var libraryScanGeneration = 0
 
     // Used for the "Speed 0.9-1.1" library filter, which mirrors the per-track
     // speed-factor computation shown on TrackCard.
@@ -422,6 +427,14 @@ class LibraryViewModel @Inject constructor(
      * Uses a default base directory (external files directory) for resolving relative paths
      */
     fun importFromCsv(uri: Uri) {
+        if (!hasReadMediaPermission()) {
+            Log.w(TAG, "CSV import rejected: library permission not granted")
+            return
+        }
+        invalidateLibraryScan()
+        // Suppress automatic scans as soon as import is requested, even if the
+        // CSV contains no accessible rows. Manual scanning remains available.
+        dismissScanOffer()
         viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             _errorMessage.value = null
@@ -432,6 +445,10 @@ class LibraryViewModel @Inject constructor(
                 val baseDirectory = context.getExternalFilesDir(null)?.absolutePath
                 
                 val count = trackRepository.importFromCsv(uri, baseDirectory)
+                if (count > 0) {
+                    // A non-empty CSV import also initializes the library.
+                    setHasScannedLibrary(true)
+                }
                 _importCount.value = count
                 _isLoading.value = false
                 
@@ -446,6 +463,13 @@ class LibraryViewModel @Inject constructor(
         }
     }
     
+    private fun invalidateLibraryScan() {
+        libraryScanGeneration++
+        libraryScanJob?.cancel()
+        libraryScanJob = null
+        _isLoading.value = false
+    }
+
     /**
      * Scan system music library and add tracks to the database
      */
@@ -455,8 +479,10 @@ class LibraryViewModel @Inject constructor(
             _errorMessage.value = context.getString(R.string.error_permission_required_library)
             return
         }
-        
-        viewModelScope.launch(Dispatchers.IO) {
+
+        val generation = ++libraryScanGeneration
+        libraryScanJob?.cancel()
+        libraryScanJob = viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             _errorMessage.value = null
             
@@ -504,6 +530,7 @@ class LibraryViewModel @Inject constructor(
                     val genreColumn = c.getColumnIndex(MediaStore.Audio.Media.GENRE)
                     
                     while (c.moveToNext()) {
+                        if (generation != libraryScanGeneration) return@launch
                         val id = c.getLong(idColumn)
                         val fileName = c.getString(nameColumn) ?: continue
                         val relativePath = c.getString(pathColumn)?.trimEnd('/')?.ifEmpty { "." } ?: "."
@@ -549,12 +576,15 @@ class LibraryViewModel @Inject constructor(
                             } else {
                                 Log.w(TAG, "Failed to add system track: $fileName")
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.w(TAG, "Failed to add system track: $fileName", e)
                         }
                     }
                 }
                 
+                if (generation != libraryScanGeneration) return@launch
                 _importCount.value = count
                 _isLoading.value = false
                 
@@ -568,11 +598,17 @@ class LibraryViewModel @Inject constructor(
                 // without throwing; a failed scan must not suppress the offer.
                 setHasScannedLibrary(true)
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _errorMessage.value = context.getString(R.string.error_failed_scan_library, e.message ?: "")
-                Log.e(TAG, "System library scan error", e)
+                if (generation == libraryScanGeneration) {
+                    _errorMessage.value = context.getString(R.string.error_failed_scan_library, e.message ?: "")
+                    Log.e(TAG, "System library scan error", e)
+                }
             } finally {
-                _isLoading.value = false
+                if (generation == libraryScanGeneration) {
+                    _isLoading.value = false
+                }
             }
         }
     }
@@ -581,6 +617,10 @@ class LibraryViewModel @Inject constructor(
      * Update BPM for a track
      */
     fun updateTrackBpm(trackId: String, bpm: Float?) {
+        if (bpm != null && !BpmNormalizer.isValidStoredBpm(bpm)) {
+            _errorMessage.value = context.getString(R.string.error_invalid_bpm_range)
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 trackRepository.updateBpm(trackId, bpm)
@@ -611,9 +651,13 @@ class LibraryViewModel @Inject constructor(
      * Delete all tracks from the library
      */
     fun deleteAllTracks() {
+        invalidateLibraryScan()
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 trackRepository.deleteAllTracks()
+                // Clearing is an explicit library choice; do not automatically
+                // repopulate it on the next startup or through the scan offer.
+                dismissScanOffer()
                 Log.d(TAG, "Deleted all tracks")
             } catch (e: Exception) {
                 _errorMessage.value = context.getString(R.string.error_failed_delete_tracks, e.message ?: "")
@@ -1033,7 +1077,7 @@ class LibraryViewModel @Inject constructor(
      */
     fun trackIdsFromMediaItems(mediaItems: List<MediaItem>): List<String> {
         return mediaItems.mapNotNull { mediaItem ->
-            mediaItem.mediaMetadata?.extras?.getString("trackId")
+            mediaItem.mediaMetadata.extras?.getString("trackId")
         }
     }
 
@@ -1196,7 +1240,8 @@ class LibraryViewModel @Inject constructor(
      * @param onResult Callback with the resolved BPM (null when unresolvable/unchanged)
      */
     fun resolveBpmForTrackIfNeeded(track: Track, onResult: (Float?) -> Unit = {}) {
-        if (track.bpm != null && track.bpm > 0) return
+        val knownBpm = track.bpm?.let { BpmNormalizer.normalize(it) }
+        if (knownBpm != null && knownBpm == track.bpm) return
         _isResolvingBpm.value = true
         _bpmResolutionProgress.value = 0 to 1
         viewModelScope.launch(Dispatchers.IO) {
@@ -1236,8 +1281,9 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val track = trackRepository.allTracks.firstOrNull()?.firstOrNull { it.id == trackId }
                 ?: return@launch
-            val knownBpm = track.bpm?.takeIf { it > 0 }
-            if (knownBpm != null) {
+            val rawKnownBpm = track.bpm?.takeIf { it > 0 }
+            val knownBpm = rawKnownBpm?.let { BpmNormalizer.normalize(it) }
+            if (knownBpm != null && knownBpm == rawKnownBpm) {
                 playerRepository.updateBpmForTrack(track.id, knownBpm)
                 playerRepository.onTrackBpmResolved(track.id)
                 withContext(Dispatchers.Main) {
@@ -1264,7 +1310,10 @@ class LibraryViewModel @Inject constructor(
         onProgress: ((completed: Int, total: Int) -> Unit)? = null,
         onCompleted: ((resolvedCount: Int, total: Int) -> Unit)? = null
     ) {
-        val pending = tracks.filter { it.bpm == null || it.bpm <= 0 }
+        val pending = tracks.filter { track ->
+            val bpm = track.bpm
+            bpm == null || !BpmNormalizer.isValidStoredBpm(bpm)
+        }
         if (pending.isEmpty()) {
             onCompleted?.invoke(0, tracks.size)
             return
