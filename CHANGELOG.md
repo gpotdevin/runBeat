@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-25
+
+### Added
+
+- **Testing**: Document the ADB device regression procedure for both debug flavours, including library, CSV, playback, BPM, speed-correction, permission, and UI checks.
+
+### Fixed
+
+- **UI**: Prevent bottom-navigation and BPM Tools tab labels from overlapping icons, especially in German; improve player header and queue layout.
+
+### Changed
+
+- **Requirements**: Align the documented target cadence range with the implemented 150–195 range.
+
 ## [2.0.1] - 2026-11-18
 
 ### Added

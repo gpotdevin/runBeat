@@ -47,6 +47,10 @@
     <string name="nav_library">Biblioteca</string>
     <string name="nav_bpm_tools">Herramientas BPM</string>
     <string name="nav_settings">Ajustes</string>
+    <string name="nav_player_short">Audio</string>
+    <string name="nav_library_short">Biblioteca</string>
+    <string name="nav_bpm_tools_short">BPM</string>
+    <string name="nav_settings_short">Ajustes</string>
 
     <!-- ==================== Player Screen ==================== -->
     <string name="player_app_name">RunBeat</string>
@@ -270,6 +274,9 @@
     <string name="bpmtools_tab_matcher">Comparador de cadencia</string>
     <string name="bpmtools_tab_detect">Tocar ritmo para detectar BPM</string>
     <string name="bpmtools_tab_manual">Entrada manual</string>
+    <string name="bpmtools_tab_matcher_short">Cadencia</string>
+    <string name="bpmtools_tab_detect_short">Detectar BPM</string>
+    <string name="bpmtools_tab_manual_short">Manual</string>
     <string name="bpmtools_cadence_matcher">Comparador de cadencia</string>
     <string name="bpmtools_decrease">Disminuir</string>
     <string name="bpmtools_target_cadence">Cadencia objetivo</string>

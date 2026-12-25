@@ -6,7 +6,7 @@
 | FR-001 | Playback: MP3, WAV, FLAC, AAC, OGG | Core | done |
 | FR-002 | Tempo adjustment ±20% with pitch preservation | Core | done |
 | FR-003 | BPM:cadence ratios 1:1, 2:1, 3:2, 6:2 | Core | done |
-| FR-004 | Target cadence 172 spm (range 160–195, ±1) | Core | done |
+| FR-004 | Target cadence 172 spm (range 150–195, ±1) | Core | done |
 | FR-005 | OS integration (MediaSession, Bluetooth controls) | Core | done |
 | FR-006 | Automatic BPM detection | High | done |
 | FR-007 | Manual BPM input (tap-to-beat) | Core | done |

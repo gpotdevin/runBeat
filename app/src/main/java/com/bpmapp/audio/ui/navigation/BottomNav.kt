@@ -3,12 +3,14 @@ package com.bpmapp.audio.ui.navigation
 import com.bpmapp.audio.R
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -17,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 
@@ -26,27 +30,32 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 enum class NavDestination(
     val route: String,
     val icon: ImageVector,
-    @StringRes val labelRes: Int
+    @StringRes val labelRes: Int,
+    @StringRes val shortLabelRes: Int = labelRes
 ) {
     PLAYER(
         route = "player",
         icon = Icons.Filled.MusicNote,
-        labelRes = R.string.nav_player
+        labelRes = R.string.nav_player,
+        shortLabelRes = R.string.nav_player_short
     ),
     LIBRARY(
         route = "library",
         icon = Icons.Filled.Book, // Fallback: Book (CD icon not available in standard Material Icons)
-        labelRes = R.string.nav_library
+        labelRes = R.string.nav_library,
+        shortLabelRes = R.string.nav_library_short
     ),
     BPM_TOOLS(
         route = "bpm_tools",
         icon = Icons.Filled.Tune,
-        labelRes = R.string.nav_bpm_tools
+        labelRes = R.string.nav_bpm_tools,
+        shortLabelRes = R.string.nav_bpm_tools_short
     ),
     SETTINGS(
         route = "settings",
         icon = Icons.Filled.Settings,
-        labelRes = R.string.nav_settings
+        labelRes = R.string.nav_settings,
+        shortLabelRes = R.string.nav_settings_short
     )
 }
 
@@ -104,7 +113,16 @@ fun BottomNavigationBar(
                         contentDescription = stringResource(destination.labelRes)
                     )
                 },
-                label = { Text(stringResource(destination.labelRes)) },
+                label = {
+                    Text(
+                        text = stringResource(destination.shortLabelRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                },
                 alwaysShowLabel = true
             )
         }

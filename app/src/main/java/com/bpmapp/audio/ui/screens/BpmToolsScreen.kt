@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -102,19 +103,43 @@ fun BpmToolsScreen(
                 selected = selectedTabIndex == 0,
                 onClick = { viewModel.selectTab(0) },
                 icon = { Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.bpmtools_tab_matcher)) },
-                text = { Text(stringResource(R.string.bpmtools_tab_matcher)) }
+                text = {
+                    Text(
+                        text = stringResource(R.string.bpmtools_tab_matcher_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false
+                    )
+                }
             )
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { viewModel.selectTab(1) },
                 icon = { Icon(Icons.Filled.Timer, contentDescription = stringResource(R.string.bpmtools_tab_detect)) },
-                text = { Text(stringResource(R.string.bpmtools_tab_detect)) }
+                text = {
+                    Text(
+                        text = stringResource(R.string.bpmtools_tab_detect_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false
+                    )
+                }
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { viewModel.selectTab(2) },
                 icon = { Icon(Icons.Filled.MusicNote, contentDescription = stringResource(R.string.bpmtools_tab_manual)) },
-                text = { Text(stringResource(R.string.bpmtools_tab_manual)) }
+                text = {
+                    Text(
+                        text = stringResource(R.string.bpmtools_tab_manual_short),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false
+                    )
+                }
             )
         }
 
