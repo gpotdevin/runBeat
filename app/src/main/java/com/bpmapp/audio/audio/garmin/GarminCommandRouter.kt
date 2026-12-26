@@ -168,7 +168,7 @@ class GarminCommandRouter @Inject constructor(
                     GarminAck(cmd.wireType(), ok = false)
                 }
             }
-            // The watch computed the 60 s average itself; the phone just applies it.
+            // The watch computed the 20 s average itself; the phone just applies it.
             is GarminCommand.CadenceUseCurrent -> {
                 if (!cmd.cadence.isFinite()) {
                     GarminAck(cmd.wireType(), ok = false)
@@ -183,7 +183,13 @@ class GarminCommandRouter @Inject constructor(
                 if (!cmd.cadence.isFinite() || cmd.cadence <= 0f) {
                     GarminAck(cmd.wireType(), ok = false)
                 } else if (active) {
-                    playerRepository.correctBpmFromCadence(cmd.cadence)
+                    val trackId = playerRepository.currentTrack.value?.mediaMetadata?.extras?.getString("trackId")
+                    val corrected = playerRepository.correctBpmFromCadence(cmd.cadence)
+                    if (corrected != null && trackId != null) {
+                        // Persist the cadence-corrected BPM so it survives process
+                        // restarts, matching the other manual BPM edit paths.
+                        trackRepository.updateBpm(trackId, corrected)
+                    }
                     GarminAck(cmd.wireType(), ok = true)
                 } else {
                     GarminAck(cmd.wireType(), ok = false)

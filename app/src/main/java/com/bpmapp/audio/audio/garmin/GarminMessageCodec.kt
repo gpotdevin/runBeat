@@ -14,6 +14,7 @@ import org.json.JSONObject
  *   {"type":"cadence_set","cadence":172}
  *   {"type":"cadence_delta","delta":1}
  *   {"type":"cadence_use_current","cadence":172}
+ *   {"type":"cadence_avg","cadence":171.5}
  *   {"type":"speed_correction_toggle"}
  *   {"type":"shuffle_toggle"}
  *   {"type":"volume_delta","delta":1}
@@ -35,7 +36,7 @@ sealed class GarminCommand {
     data class CadenceDelta(val delta: Int) : GarminCommand()
     data class CadenceUseCurrent(val cadence: Float) : GarminCommand()
 
-    /** 60 s average cadence from the watch; used to back-calculate the original track BPM. */
+    /** 20 s average cadence from the watch; used to back-calculate the original track BPM. */
     data class CadenceAvg(val cadence: Float) : GarminCommand()
     data object SpeedCorrectionToggle : GarminCommand()
 

@@ -3,17 +3,17 @@
 package com.bpmapp.audio.audio.garmin
 
 /**
- * 60-sample ring buffer of cadence samples (steps per minute) with timestamps.
+ * 20-sample ring buffer of cadence samples (steps per minute) with timestamps.
  *
  * Mirrors the watch-side CadenceRingBuffer (garmin-watch/source/CadenceRingBuffer.mc):
- * one sample per second, so 60 slots cover a rolling 60-second window.
+ * one sample per second, so 20 slots cover a rolling 20-second window.
  *
- * A sample value of 0 means "not running" and is ignored by [meanLast60s].
+ * A sample value of 0 means "not running" and is ignored by [meanLast20s].
  *
  * Fallback path if raw cadence samples are ever streamed to the phone; the
- * primary path computes the 60-second average on the watch itself.
+ * primary path computes the 20-second average on the watch itself.
  *
- * @param capacity number of ring-buffer slots (60 = 60 s at 1 Hz)
+ * @param capacity number of ring-buffer slots (20 = 20 s at 1 Hz)
  * @param windowMillis age threshold: samples older than this are excluded
  * @param clock millisecond time source, injectable for tests
  */
@@ -41,7 +41,7 @@ class CadenceAverager(
      * ("not running") samples. Returns null when there is no usable sample
      * (buffer empty, or every recent sample is 0).
      */
-    fun meanLast60s(): Float? {
+    fun meanLast20s(): Float? {
         val now = clock()
         var sum = 0f
         var count = 0
@@ -56,7 +56,7 @@ class CadenceAverager(
     }
 
     companion object {
-        const val CAPACITY = 60
-        const val WINDOW_MILLIS = 60_000L
+        const val CAPACITY = 20
+        const val WINDOW_MILLIS = 20_000L
     }
 }

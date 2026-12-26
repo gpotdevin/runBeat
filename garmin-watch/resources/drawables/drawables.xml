@@ -1,3 +1,7 @@
 <drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <bitmap id="LauncherIcon" filename="launcher_icon.png" />
+    <bitmap id="MusicIconGreen" filename="music_green.png" />
+    <bitmap id="MusicIconGray" filename="music_gray.png" />
+    <bitmap id="FootIconBlueV1" filename="foot_blue_v1.png" />
+    <bitmap id="FootIconBlue" filename="foot_blue_v2.png" />
 </drawables>

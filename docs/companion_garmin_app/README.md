@@ -8,13 +8,15 @@ battery cost outside a workout (this replaced the old audio-content-provider
 companion app that drained the battery).
 
 - [datafield.md](datafield.md) — watch-side architecture, screens, input
+- [debugging.md](debugging.md) — simulator debugger setup and direct state inspection
+- [testing.md](testing.md) — watch simulator and functional test plan
 - [architecture.md](architecture.md) — normative wire protocol (codec/router tables)
 
 ## The data field
 
 | Field | Shows | Tap actions |
 |-------|-------|-------------|
-| **RunBeat Controls** | title + artist/album (yellow=favorite, marquee scroll), `[-] num [+]`, avg/60s, NO GOOD RUN | title=favorite toggle, -/+ cadence, num=speed-corr toggle, avg=set as target, mark=not-for-running |
+| **RunBeat Controls** | title + artist/album (yellow=favorite, marquee scroll), `[-] num [+]`, avg/20s, FIX BPM, NO GOOD RUN | title=favorite toggle, -/+ cadence, num=speed-corr toggle, avg=set as target, FIX BPM=update track BPM from avg, mark=not-for-running |
 
 Add it to a full-screen data screen: Run → Data Screens → Screen 1.
 

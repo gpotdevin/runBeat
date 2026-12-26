@@ -9,7 +9,7 @@ import Toybox.WatchUi;
 
 // RunBeat data field — ONE full-screen data field app.
 //
-// "RunBeat Controls": target cadence [- num +], AVG/60s, NO GOOD RUN
+// "RunBeat Controls": target cadence [- num +], measured cadence (tap=FIX BPM), Not for run
 //
 // Add it to a full-screen data screen in the run activity.
 
@@ -173,7 +173,8 @@ class RunBeatFieldBase extends WatchUi.DataField {
 // ============================================================
 // CONTROLS — full screen
 //   Row 1: TARGET  [-] [num] [+]   num tap = toggle speed corr (green/gray)
-//   Row 2: AVG/60s (blue, tap=set target)  |  NO GOOD RUN (red, tap=mark)
+//   Row 2: measured cadence (blue, centered, tap=FIX BPM)
+//   Row 3: Not for run (red, centered below measured cadence)
 // ============================================================
 
 class RunBeatControlsField extends RunBeatFieldBase {
@@ -181,11 +182,20 @@ class RunBeatControlsField extends RunBeatFieldBase {
     // Marquee scroll step in px per 1 Hz repaint for overlong title/artist
     // lines in the top section.
     static const MARQUEE_STEP = 2;
+    static const MUSIC_ICON_WIDTH = 44;
+    static const MUSIC_ICON_HEIGHT = 44;
+    static const FOOT_ICON_WIDTH = 52;
+    static const FOOT_ICON_HEIGHT = 36;
+    static const BPM_GREEN = 0x00FF00;
+    static const SHOE_BLUE = 0x0061C8;
 
     private var _strMarkLabel as String;
+    private var _musicGreenIcon;
+    private var _musicGrayIcon;
+    private var _footBlueIcon;
     private var _zoneTop;              // title/artist tap zone (favorite toggle)
     private var _zonesT as Array = [];  // [minus, num, plus]
-    private var _zonesB as Array = [];  // [avg, mark]
+    private var _zonesB as Array = [];  // [measured cadence/FIX BPM, mark]
     private var _scrollTitle as Number = 0;  // marquee offset of the title line
     private var _scrollSub as Number = 0;    // marquee offset of the artist/album line
     private var _focus as Number = 0;        // focused zone index for button navigation
@@ -193,6 +203,9 @@ class RunBeatControlsField extends RunBeatFieldBase {
     function initialize() {
         RunBeatFieldBase.initialize();
         _strMarkLabel = WatchUi.loadResource(Rez.Strings.MarkNotForRunning) as String;
+        _musicGreenIcon = WatchUi.loadResource(Rez.Drawables.MusicIconGreen) as BitmapResource;
+        _musicGrayIcon = WatchUi.loadResource(Rez.Drawables.MusicIconGray) as BitmapResource;
+        _footBlueIcon = WatchUi.loadResource(Rez.Drawables.FootIconBlue) as BitmapResource;
     }
 
     function draw(dc as Graphics.Dc, now as Number) as Void {
@@ -207,15 +220,19 @@ class RunBeatControlsField extends RunBeatFieldBase {
         var fhNum = dc.getFontHeight(Graphics.FONT_NUMBER_MEDIUM);
         var runBeat = _state.isRunBeatActive();
 
-        // Three compact sections centered as a group (not stretched to edges).
-        // top = title+artist, mid = [- num +], bot = avg | mark
+        // Four compact rows: title, target, measured cadence, mark.
         var topH = fhLarge + fhTiny + 4;
-        var botH = fhNum + 4;
-        var midH = fhNum + 8;  // compact middle, just enough for the number row
-        var totalH = topH + midH + botH;
+        var midH = fhNum + 4;
+        if (midH < MUSIC_ICON_HEIGHT) { midH = MUSIC_ICON_HEIGHT; }
+        var cadenceH = fhNum + 2;
+        if (cadenceH < FOOT_ICON_HEIGHT) { cadenceH = FOOT_ICON_HEIGHT; }
+        var markH = fhTiny + 2;
+        var totalH = topH + midH + cadenceH + markH;
         var topY = ((h - totalH) / 2).toNumber();  // center the whole group vertically
+        if (topY < 0) { topY = 0; }
         var midY = topY + topH;
-        var botY = midY + midH;
+        var cadenceY = midY + midH;
+        var markY = cadenceY + cadenceH;
 
         // ---- Top: track title + artist/album (tap = favorite toggle) ----
         // Title/artist turn yellow while the current track is a favorite;
@@ -251,50 +268,65 @@ class RunBeatControlsField extends RunBeatFieldBase {
         _zoneTop = [0, topY, w, topH];
 
         // ---- Middle: [-] [num] [+] ----
-        var zw = (w / 3).toNumber();
+        // Keep the controls in narrow side zones and give the icon + value
+        // group the wider center so the larger artwork cannot collide with -/+.
+        var sideW = (w / 4).toNumber();
+        var centerW = w - sideW * 2;
         var numY = midY + midH / 2;
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText((zw / 2).toNumber(), numY, Graphics.FONT_NUMBER_MEDIUM, "-",
+        dc.drawText((sideW / 2).toNumber(), numY, Graphics.FONT_NUMBER_MEDIUM, "-",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         var target = _state.targetCadenceText();
         if (target.length() == 0) { target = _strNoValue; }
         var numColor = !runBeat ? Graphics.COLOR_DK_GRAY
-            : (_state.speedCorrection ? Graphics.COLOR_GREEN : Graphics.COLOR_LT_GRAY);
+            : (_state.speedCorrection ? BPM_GREEN : Graphics.COLOR_LT_GRAY);
+        var musicIcon = (runBeat && _state.speedCorrection) ? _musicGreenIcon : _musicGrayIcon;
         dc.setColor(numColor, Graphics.COLOR_BLACK);
-        dc.drawText(zw + (zw / 2).toNumber(), numY, Graphics.FONT_NUMBER_MEDIUM, target,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var targetWidth = dc.getTextWidthInPixels(target, Graphics.FONT_NUMBER_MEDIUM);
+        var targetGroupWidth = targetWidth + 4 + MUSIC_ICON_WIDTH;
+        var targetLeft = sideW + ((centerW - targetGroupWidth) / 2).toNumber();
+        drawMusicIcon(dc, targetLeft, numY - (MUSIC_ICON_HEIGHT / 2), musicIcon);
+        dc.drawText(targetLeft + MUSIC_ICON_WIDTH + 4, numY, Graphics.FONT_NUMBER_MEDIUM, target,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_BLACK);
-        dc.drawText(zw * 2 + (zw / 2).toNumber(), numY, Graphics.FONT_NUMBER_MEDIUM, "+",
+        dc.drawText(w - (sideW / 2).toNumber(), numY, Graphics.FONT_NUMBER_MEDIUM, "+",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         _zonesT = [
-            [0, midY, zw, midH],
-            [zw, midY, zw, midH],
-            [zw * 2, midY, w - zw * 2, midH]
+            [0, midY, sideW, midH],
+            [sideW, midY, centerW, midH],
+            [w - sideW, midY, sideW, midH]
         ];
 
-        // ---- Bottom: AVG (blue, tap=set target) | NO GOOD RUN (red) ----
-        var halfW = (w / 2).toNumber();
-        var c2y = botY + botH / 2;
-
+        // ---- Measured cadence: centered blue value with foot icon; tap = FIX BPM ----
         var mean = _cadenceBuffer.mean(now);
         var meanText = mean == null ? _strNoValue : (mean as Float).format("%.0f");
-        dc.setColor(Graphics.COLOR_BLUE, Graphics.COLOR_BLACK);
-        dc.drawText((halfW / 2).toNumber(), c2y, Graphics.FONT_NUMBER_MEDIUM, meanText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var meanWidth = dc.getTextWidthInPixels(meanText, Graphics.FONT_NUMBER_MEDIUM);
+        var meanGroupWidth = meanWidth + 4 + FOOT_ICON_WIDTH;
+        var meanLeft = ((w - meanGroupWidth) / 2).toNumber();
+        var meanY = cadenceY + cadenceH / 2;
+        dc.setColor(SHOE_BLUE, Graphics.COLOR_BLACK);
+        drawFootIcon(dc, meanLeft, meanY - (FOOT_ICON_HEIGHT / 2), _footBlueIcon);
+        dc.drawText(meanLeft + FOOT_ICON_WIDTH + 4, meanY, Graphics.FONT_NUMBER_MEDIUM, meanText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
 
+        // ---- Mark: centered below the measured cadence ----
+        var markCy = markY + markH / 2;
         var markColor = runBeat ? Graphics.COLOR_RED : Graphics.COLOR_DK_GRAY;
-        dc.setColor(markColor, Graphics.COLOR_BLACK);
-        dc.drawText(halfW + (halfW / 2).toNumber(), c2y, Graphics.FONT_SMALL,
-            truncate(dc, _strMarkLabel, Graphics.FONT_SMALL, (halfW * 0.92).toNumber()),
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        var markMaxW = (chordWidthAt(dc, markCy) * 0.98).toNumber();
+        if (markMaxW > 0) {
+            dc.setColor(markColor, Graphics.COLOR_BLACK);
+            dc.drawText(w / 2, markCy, Graphics.FONT_TINY,
+                truncate(dc, _strMarkLabel, Graphics.FONT_TINY, markMaxW),
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
 
         _zonesB = [
-            [0, botY, halfW, botH],
-            [halfW, botY, halfW, botH]
+            [0, cadenceY, w, cadenceH],
+            [0, markY, w, markH]
         ];
 
         // Focus outline on button-only devices (fr245/fr245m); touch
@@ -308,6 +340,15 @@ class RunBeatControlsField extends RunBeatFieldBase {
                     fr[2] as Number, fr[3] as Number);
             }
         }
+    }
+
+    // Bitmap artwork keeps the icons consistent across watch displays.
+    private function drawMusicIcon(dc as Graphics.Dc, x as Number, y as Number, icon) as Void {
+        dc.drawBitmap(x, y, icon);
+    }
+
+    private function drawFootIcon(dc as Graphics.Dc, x as Number, y as Number, icon) as Void {
+        dc.drawBitmap(x, y, icon);
     }
 
     // Draws one line of the top section. Text that fits is centered; wider
@@ -356,7 +397,7 @@ class RunBeatControlsField extends RunBeatFieldBase {
         return next;
     }
     // Zone indices in visual reading order:
-    // 0=top(favorite), 1=minus, 2=num(speed-corr), 3=plus, 4=avg, 5=mark.
+    // 0=top(favorite), 1=minus, 2=num(speed-corr), 3=plus, 4=measured/FIX BPM, 5=mark.
     // Zones 4/5 only count while a RunBeat session is active.
     function zoneCount() as Number {
         return _state.isRunBeatActive() ? 6 : 4;
@@ -383,7 +424,7 @@ class RunBeatControlsField extends RunBeatFieldBase {
             case 4:
                 if (_state.isRunBeatActive()) {
                     var mean = _cadenceBuffer.mean(System.getTimer());
-                    if (mean != null) { _messages.sendCadenceUseCurrent(mean as Float); }
+                    if (mean != null) { _messages.sendCadenceAvg(mean as Float); }
                 }
                 break;
             case 5:

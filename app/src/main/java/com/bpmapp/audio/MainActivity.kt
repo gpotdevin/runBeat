@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -82,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -232,6 +236,18 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // Pale watermark overlay (above content, no touch handling)
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        colorFilter = ColorFilter.tint(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        )
+                    )
                     // First-launch intro, shown over the main UI with an opaque background
                     if (showIntro) {
                         RunBeatIntroScreen(
@@ -485,19 +501,20 @@ fun PlayerScreen(
     // Use playerState.currentPosition directly - it's already updated by the repository
     val currentPosition = playerState.currentPosition
 
-    // Reset BPM state and speed when track changes
-    LaunchedEffect(currentTrack) {
+    // Reset BPM state and speed when track changes, and refresh the header when
+    // the current track's BPM changes in-session (for example after FIX BPM).
+    val currentTrackBpm = currentTrackId?.let { trackBpms[it] }
+        ?: currentTrack?.mediaMetadata?.extras?.getString("bpm")?.toFloatOrNull()
+    LaunchedEffect(currentTrack, currentTrackBpm) {
         // Reset manually detected BPM state for new track
         viewModel.resetTapBpm()
         viewModel.clearAutoDetectedBpm()
         
-        // Update BPM from metadata if available
-        val metadataBpm = currentTrack?.mediaMetadata?.extras?.getString("bpm")?.toFloatOrNull()
-        if (metadataBpm != null) {
-            // Track has BPM in metadata, use it
-            viewModel.updateMusicBpm(metadataBpm.roundToInt())
+        if (currentTrackBpm != null) {
+            // Track has a known BPM (in-session map first, metadata fallback)
+            viewModel.updateMusicBpm(currentTrackBpm.roundToInt())
         } else {
-            // No BPM in metadata, reset to unknown
+            // No BPM known, reset to unknown
             viewModel.updateMusicBpm(null)
             // Reset speed to normal for new track with unknown BPM
             viewModel.resetPlaybackSpeed()

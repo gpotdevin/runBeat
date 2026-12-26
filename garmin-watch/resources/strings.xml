@@ -18,13 +18,15 @@
     <string id="Paused">Paused</string>
 
     <!-- Field labels. -->
-    <string id="MarkNotForRunning">NO GOOD RUN</string>
+    <string id="MarkNotForRunning">Not for run</string>
 
     <!-- Ack messages (from phone). -->
     <string id="AckOk">OK</string>
     <string id="AckFailed">Failed</string>
     <string id="AckCadenceApplied">Target set</string>
     <string id="AckCadenceFailed">Not applied</string>
+    <string id="AckBpmUpdated">BPM updated</string>
+    <string id="AckBpmUpdateFailed">BPM not updated</string>
     <string id="AckMarked">Marked: not for running</string>
     <string id="AckMarkFailed">Mark failed</string>
     <string id="AckSpeedCorrection">Toggled</string>
