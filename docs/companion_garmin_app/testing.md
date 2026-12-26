@@ -9,9 +9,9 @@ its Garmin Android companion. The watch is a data field shown during an activity
 it controls the phone, not the watch's own audio player.
 
 The authoritative watch target list is `garmin-watch/manifest-controls.xml`.
-It contains 24 product IDs. `garmin-watch/monkey.jungle` is stale: it refers to
-`manifest.xml` and includes products excluded by the controls manifest. Do not
-use that file to decide test coverage or to rebuild the target matrix.
+It contains 24 product IDs. `garmin-watch/monkey.jungle` references this manifest;
+use the manifest, not an old product list, to decide test coverage or rebuild the
+target matrix.
 
 A product ID in the manifest is a build target, not evidence that a physical
 watch is available. Every target must have an explicit build and test result;
