@@ -485,19 +485,20 @@ fun PlayerScreen(
     // Use playerState.currentPosition directly - it's already updated by the repository
     val currentPosition = playerState.currentPosition
 
-    // Reset BPM state and speed when track changes
-    LaunchedEffect(currentTrack) {
+    // Reset BPM state and speed when track changes, and refresh the header when
+    // the current track's BPM changes in-session (for example after FIX BPM).
+    val currentTrackBpm = currentTrackId?.let { trackBpms[it] }
+        ?: currentTrack?.mediaMetadata?.extras?.getString("bpm")?.toFloatOrNull()
+    LaunchedEffect(currentTrack, currentTrackBpm) {
         // Reset manually detected BPM state for new track
         viewModel.resetTapBpm()
         viewModel.clearAutoDetectedBpm()
         
-        // Update BPM from metadata if available
-        val metadataBpm = currentTrack?.mediaMetadata?.extras?.getString("bpm")?.toFloatOrNull()
-        if (metadataBpm != null) {
-            // Track has BPM in metadata, use it
-            viewModel.updateMusicBpm(metadataBpm.roundToInt())
+        if (currentTrackBpm != null) {
+            // Track has a known BPM (in-session map first, metadata fallback)
+            viewModel.updateMusicBpm(currentTrackBpm.roundToInt())
         } else {
-            // No BPM in metadata, reset to unknown
+            // No BPM known, reset to unknown
             viewModel.updateMusicBpm(null)
             // Reset speed to normal for new track with unknown BPM
             viewModel.resetPlaybackSpeed()

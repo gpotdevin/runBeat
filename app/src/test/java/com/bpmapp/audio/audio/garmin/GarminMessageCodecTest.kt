@@ -56,10 +56,15 @@ class GarminMessageCodecTest {
             GarminCommand.CadenceDelta(-1),
             GarminMessageCodec.decodeCommand("{\"type\":\"cadence_delta\",\"delta\":-1}")
         )
-        // The watch formats the 60 s mean as a whole number ("%.0f").
+        // The watch formats the 20 s mean as a whole number ("%.0f").
         assertEquals(
             GarminCommand.CadenceUseCurrent(168f),
             GarminMessageCodec.decodeCommand("{\"type\":\"cadence_use_current\",\"cadence\":168}")
+        )
+        // BPM correction retains one decimal to avoid losing cadence precision.
+        assertEquals(
+            GarminCommand.CadenceAvg(171.5f),
+            GarminMessageCodec.decodeCommand("{\"type\":\"cadence_avg\",\"cadence\":171.5}")
         )
     }
 
@@ -223,6 +228,7 @@ class GarminMessageCodecTest {
             GarminCommand.CadenceDelta(1),
             GarminCommand.CadenceDelta(-1),
             GarminCommand.CadenceUseCurrent(168f),
+            GarminCommand.CadenceAvg(171.5f),
             GarminCommand.SpeedCorrectionToggle,
             GarminCommand.ShuffleToggle,
             GarminCommand.VolumeDelta(1),
@@ -249,6 +255,10 @@ class GarminMessageCodecTest {
         assertEquals(
             "{\"type\":\"cadence_delta\",\"delta\":-1}",
             GarminMessageCodec.encodeCommand(GarminCommand.CadenceDelta(-1))
+        )
+        assertEquals(
+            "{\"type\":\"cadence_avg\",\"cadence\":171.5}",
+            GarminMessageCodec.encodeCommand(GarminCommand.CadenceAvg(171.5f))
         )
         assertEquals(
             "{\"type\":\"volume_delta\",\"delta\":1}",

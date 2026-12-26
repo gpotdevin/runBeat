@@ -9,6 +9,7 @@ import Toybox.WatchUi;
 //   {"type":"cadence_set","cadence":172}
 //   {"type":"cadence_delta","delta":1} or {"delta":-1}
 //   {"type":"cadence_use_current","cadence":172}
+//   {"type":"cadence_avg","cadence":171.5}          (20 s mean; updates track BPM)
 //   {"type":"speed_correction_toggle"}
 //   {"type":"shuffle_toggle"}
 //   {"type":"volume_delta","delta":1} or {"delta":-1}
@@ -346,6 +347,8 @@ class MessageHandler {
                 text = ok ? WatchUi.loadResource(Rez.Strings.AckMarked) as String : WatchUi.loadResource(Rez.Strings.AckMarkFailed) as String;
             } else if (cmd.equals("cadence_use_current") || cmd.equals("cadence_set") || cmd.equals("cadence_delta")) {
                 text = ok ? WatchUi.loadResource(Rez.Strings.AckCadenceApplied) as String : WatchUi.loadResource(Rez.Strings.AckCadenceFailed) as String;
+            } else if (cmd.equals("cadence_avg")) {
+                text = ok ? WatchUi.loadResource(Rez.Strings.AckBpmUpdated) as String : WatchUi.loadResource(Rez.Strings.AckBpmUpdateFailed) as String;
             } else if (cmd.equals("speed_correction_toggle")) {
                 text = ok ? WatchUi.loadResource(Rez.Strings.AckSpeedCorrection) as String : WatchUi.loadResource(Rez.Strings.AckFailed) as String;
             } else if (cmd.equals("playlist_play")) {

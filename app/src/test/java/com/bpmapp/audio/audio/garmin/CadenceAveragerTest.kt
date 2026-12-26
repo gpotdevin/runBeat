@@ -24,93 +24,93 @@ class CadenceAveragerTest {
     }
 
     @Test
-    fun meanLast60s_emptyBuffer_returnsNull() {
-        assertNull(averager.meanLast60s())
+    fun meanLast20s_emptyBuffer_returnsNull() {
+        assertNull(averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_allZeroSamples_returnsNull() {
+    fun meanLast20s_allZeroSamples_returnsNull() {
         repeat(10) { averager.add(0f) }
-        assertNull(averager.meanLast60s())
+        assertNull(averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_ignoresZeroAndNegativeSamples() {
+    fun meanLast20s_ignoresZeroAndNegativeSamples() {
         averager.add(0f)
         averager.add(-5f)
         averager.add(180f)
-        assertEquals(180f, averager.meanLast60s())
+        assertEquals(180f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_fractionalMean() {
+    fun meanLast20s_fractionalMean() {
         averager.add(170f)
         averager.add(171f)
-        assertEquals(170.5f, averager.meanLast60s())
+        assertEquals(170.5f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_singleSample() {
+    fun meanLast20s_singleSample() {
         averager.add(165f)
-        assertEquals(165f, averager.meanLast60s())
+        assertEquals(165f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_excludesSamplesOlderThan60s() {
+    fun meanLast20s_excludesSamplesOlderThan20s() {
         averager.add(100f)
-        now += 61_000 // sample is now stale
+        now += 21_000 // sample is now stale
         averager.add(180f)
-        assertEquals(180f, averager.meanLast60s())
+        assertEquals(180f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_allSamplesStale_returnsNull() {
+    fun meanLast20s_allSamplesStale_returnsNull() {
         averager.add(100f)
-        now += 61_000
-        assertNull(averager.meanLast60s())
+        now += 21_000
+        assertNull(averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_sampleExactly60sOld_isIncluded() {
+    fun meanLast20s_sampleExactly20sOld_isIncluded() {
         averager.add(160f)
-        now += 60_000 // boundary: not older than 60 s
-        assertEquals(160f, averager.meanLast60s())
+        now += 20_000 // boundary: not older than 20 s
+        assertEquals(160f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_wraparound_keepsOnlyLast60Samples() {
+    fun meanLast20s_wraparound_keepsOnlyLast20Samples() {
         // Fill the buffer past capacity: the 5 oldest samples are evicted.
         repeat(5) { averager.add(100f) }
-        repeat(60) { averager.add(200f) }
-        assertEquals(200f, averager.meanLast60s())
+        repeat(20) { averager.add(200f) }
+        assertEquals(200f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_wraparound_mixesEvictedAndKeptSamples() {
-        // 3 old samples evicted once 60 newer ones are added.
+    fun meanLast20s_wraparound_mixesEvictedAndKeptSamples() {
+        // 3 old samples evicted once 20 newer ones are added.
         repeat(3) { averager.add(0f) } // also ignored as not-running
-        repeat(60) { averager.add(150f) }
-        assertEquals(150f, averager.meanLast60s())
+        repeat(20) { averager.add(150f) }
+        assertEquals(150f, averager.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_smallCapacity_wrapsAtCapacity() {
+    fun meanLast20s_smallCapacity_wrapsAtCapacity() {
         val small = CadenceAverager(capacity = 3, clock = { now })
         small.add(100f)
         small.add(200f)
         small.add(300f)
         small.add(400f) // evicts the 100
-        assertEquals(300f, small.meanLast60s())
+        assertEquals(300f, small.meanLast20s())
     }
 
     @Test
-    fun meanLast60s_staleSamplesEvictedByWraparound_stayExcluded() {
+    fun meanLast20s_staleSamplesEvictedByWraparound_stayExcluded() {
         // Samples that aged out are excluded even before being overwritten.
-        repeat(30) { averager.add(120f) }
-        now += 30_000 // first 30 samples are 30 s old, still fresh
-        repeat(30) { averager.add(180f) }
-        assertEquals(150f, averager.meanLast60s())
-        now += 31_000 // the 120 spm samples are now 61 s old
-        assertEquals(180f, averager.meanLast60s())
+        repeat(10) { averager.add(120f) }
+        now += 10_000 // first 10 samples are 10 s old, still fresh
+        repeat(10) { averager.add(180f) }
+        assertEquals(150f, averager.meanLast20s())
+        now += 11_000 // the 120 spm samples are now 21 s old
+        assertEquals(180f, averager.meanLast20s())
     }
 }

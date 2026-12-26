@@ -12,7 +12,7 @@ Synced 2026-11-08. Watch side is data fields — see [datafield.md](datafield.md
 │  Connect IQ app  │  ◀── state / ack (only while app open) ────────────  │  GarminCompanionManager│
 │  (Monkey C)      │                                                      │         │             │
 │  - cadence 1 Hz  │                                                      │  GarminCommandRouter ─┼─▶ PlayerRepository / TrackRepository (RunBeat active)
-│  - 60 s ring buf │                                                      │                       │
+│  - 20 s ring buf │                                                      │                       │
 └──────────────────┘                                                      └───────────────────────┘
 ```
 All RunBeat control flows through the existing `PlayerRepository` singleton; the Garmin layer is
@@ -49,7 +49,8 @@ skipped, unknown commands decode to `null` and are logged + ignored.
 | `play` / `pause` / `toggle` / `next` / `prev` | — | RunBeat active: `PlayerRepository`; ignored otherwise |
 | `cadence_set` | `{"cadence": 172}` | `setTargetCadence` (clamped 150–195). RunBeat only. Acked |
 | `cadence_delta` | `{"delta": ±1}` | increment/decrement. RunBeat only. Acked |
-| `cadence_use_current` | `{"cadence": <60 s mean computed on watch>}` | same as `cadence_set`. RunBeat only. Acked |
+| `cadence_use_current` | `{"cadence": <20 s mean computed on watch>}` | same as `cadence_set`. RunBeat only. Acked |
+| `cadence_avg` | `{"cadence": <20 s mean computed on watch>}` | back-calculate and update current track BPM, then reapply speed correction. RunBeat only. Acked |
 | `speed_correction_toggle` | — | `toggleSpeedCorrection()`. RunBeat only. Acked |
 | `volume_delta` | `{"delta": ±1}` | `adjustStreamVolume(STREAM_MUSIC)`. RunBeat active only; ignored otherwise. Not acked |
 | `seek` | `{"positionMs": N}` | RunBeat active: `seekTo(N)` (0 ≤ N ≤ 86 400 000); else ignored. Not acked — next state push confirms |
@@ -84,5 +85,5 @@ skipped, unknown commands decode to `null` and are logged + ignored.
 - The phone never sends `wake` anymore (removed 2026-10-31): the watch app is started manually
   only, and its `request_state` handshake is what arms the push window.
 
-Cadence samples are never streamed; only the 60 s mean, on button press.
+Cadence samples are never streamed; only the 20 s mean, on button press.
 

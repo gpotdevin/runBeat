@@ -1,27 +1,27 @@
-// Fixed-size (60-slot) circular buffer of cadence samples.
+// Fixed-size (20-slot) circular buffer of cadence samples.
 // Each sample is { "value" => spm, "timestamp" => System.getTimer() ms }.
-// One sample per second, so 60 slots cover a rolling 60-second window.
+// One sample per second, so 20 slots cover a rolling 20-second window.
 
 import Toybox.Lang;
 
 class CadenceRingBuffer {
 
-    private var _slots as Array = new [60];
+    private var _slots as Array = new [20];
     private var _index as Number = 0;   // next write position
-    private var _count as Number = 0;   // number of valid slots (<= 60)
+    private var _count as Number = 0;   // number of valid slots (<= 20)
 
     // Adds one sample. `value` is steps-per-minute; 0 means "not running".
     // (Untyped on purpose: Monkey C Number and Float are distinct types and
     // both live-cadence sources and the step-delta fallback produce either.)
     function add(value, timestamp as Number) as Void {
         _slots[_index] = { "value" => value, "timestamp" => timestamp };
-        _index = (_index + 1) % 60;
-        if (_count < 60) {
+        _index = (_index + 1) % 20;
+        if (_count < 20) {
             _count++;
         }
     }
 
-    // Mean of the samples not older than 60 s, ignoring 0 ("not running")
+    // Mean of the samples not older than 20 s, ignoring 0 ("not running")
     // samples. Returns null when there is no usable sample (buffer empty, or
     // every recent sample is 0) — callers must not offer "use current" then.
     function mean(now as Number) as Float? {
@@ -37,8 +37,8 @@ class CadenceRingBuffer {
             if (!(ts instanceof Number)) {
                 continue;
             }
-            if (now - (ts as Number) > 60000) {
-                continue; // older than 60 s
+            if (now - (ts as Number) > 20000) {
+                continue; // older than 20 s
             }
             var v = d["value"];
             if (v instanceof Float) {

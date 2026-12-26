@@ -7,19 +7,19 @@ One data field app, one full-screen rectangle on an activity screen.
  Song Title           <- yellow if favorite, marquee scrolls on round screens
  Artist - Album
    -    172    +       <- tap: -1 / toggle speed-corr (green=ON) / +1
-  168    NO GOOD RUN   <- tap: set avg as target (blue) / mark not-for-running (red)
+  168   FIX BPM   NO GOOD RUN <- avg: set target / FIX BPM: update track BPM / mark red
 ```
 Tap title/artist = favorite toggle. Three sections centered as a group.
 
 ## Input
 
-Two input paths, one shared dispatch (`activateZone(index)`, zones 0-5 in reading
-order: title, `-`, num, `+`, avg, mark) so touch and buttons can never diverge.
+Two input paths, one shared dispatch (`activateZone(index)`, zones 0-6 in reading
+order: title, `-`, num, `+`, avg, FIX BPM, mark) so touch and buttons can never diverge.
 
 | Device | Interaction |
 |--------|-------------|
 | Touch (venu, fenix, epix, ...) | Tap a zone directly (hit-test -> `activateZone`) |
-| Buttons only (fr245, fr245m, ...) | `KEY_UP`/`KEY_DOWN` move a focus outline - a 2px white rectangle drawn around the focused zone in `draw()`, only when `System.getDeviceSettings().isTouchScreen == false` - wrapping across the six zones in visual reading order; `KEY_ENTER`/select activates the focused zone; `KEY_BACK` falls through to the system. Zones that are inactive (avg/mark while `source != "RunBeat"`) are skipped, mirroring the tap gating |
+| Buttons only (fr245, fr245m, ...) | `KEY_UP`/`KEY_DOWN` move a focus outline - a 2px white rectangle drawn around the focused zone in `draw()`, only when `System.getDeviceSettings().isTouchScreen == false` - wrapping across the seven zones in visual reading order; `KEY_ENTER`/select activates the focused zone; `KEY_BACK` falls through to the system. Zones that are inactive (avg/FIX BPM/mark while `source != "RunBeat"`) are skipped, mirroring the tap gating |
 
 ## Watch components
 
@@ -28,7 +28,7 @@ order: title, `-`, num, `+`, avg, mark) so touch and buttons can never diverge.
 | `RunBeatFields.mc` | `RunBeatFieldBase` (shared: Communications, cadence sampling via `Activity.getActivityInfo().currentCadence`, conn color) + 1 field subclass + 1 app entry class + shared delegate |
 | `MessageHandler.mc` | JSON codec; injects `apiVersion` into every outgoing message; parses state/ack/playlists |
 | `WatchState.mc` | Latest phone state + `phoneApiVersion` |
-| `CadenceRingBuffer.mc` | 60 s rolling cadence average |
+| `CadenceRingBuffer.mc` | 20 s rolling cadence average |
 
 ## Lifecycle
 

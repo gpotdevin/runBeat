@@ -479,22 +479,26 @@ class PlayerRepository @Inject constructor(
     }
 
     /**
-     * Back-calculate the original track BPM from the watch's 60 s mean cadence:
+     * Back-calculate the original track BPM from the watch's 20 s mean cadence:
      * correctedBpm = cadenceAvg / (rhythmFactor x playbackSpeed).
-     * Updates the current track's stored BPM so the next speed-correction cycle uses it.
+     * Updates the current track's in-session BPM and reapplies speed correction so
+     * the measured cadence returns to the target cadence.
      */
-    fun correctBpmFromCadence(cadenceAvg: Float) {
-        val track = _currentTrack.value ?: return
-        val trackId = track.mediaMetadata.extras?.getString("trackId") ?: return
+    fun correctBpmFromCadence(cadenceAvg: Float): Float? {
+        if (!cadenceAvg.isFinite() || cadenceAvg <= 0f) return null
+        val track = _currentTrack.value ?: return null
+        val trackId = track.mediaMetadata.extras?.getString("trackId") ?: return null
         val bpm = currentTrackBpm()
-        if (bpm == null || bpm <= 0f) return
+        if (bpm == null || bpm <= 0f) return null
         val match = bestCadenceMatch(bpm, _targetCadence.value)
         val rhythmFactor = match.rhythmPattern.factor
         val speed = _playbackSpeed.value
         val divisor = rhythmFactor * speed
-        if (divisor <= 0f) return
-        val corrected = BpmNormalizer.normalize(cadenceAvg / divisor) ?: return
+        if (divisor <= 0f) return null
+        val corrected = BpmNormalizer.normalize(cadenceAvg / divisor) ?: return null
         updateBpmForTrack(trackId, corrected)
+        reapplySpeedCorrection()
+        return corrected
     }
     
     /**

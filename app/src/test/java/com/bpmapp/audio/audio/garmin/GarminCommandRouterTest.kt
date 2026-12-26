@@ -491,6 +491,50 @@ class GarminCommandRouterTest {
     }
 
     @Test
+    fun cadenceAvg_routesToPlayerRepositoryWhenActive() {
+        setRunBeatActive(true)
+        val ack = runBlocking { router.handleCommand(GarminCommand.CadenceAvg(171.5f)) }
+        verify(playerRepository).correctBpmFromCadence(171.5f)
+        assertTrue(ack.ok)
+        assertEquals("cadence_avg", ack.command)
+    }
+
+    @Test
+    fun cadenceAvg_persistsCorrectedBpmToRoom() {
+        setRunBeatActive(true)
+        val extras = Bundle().apply { putString("trackId", "track-1") }
+        currentTrack.value = MediaItem.Builder()
+            .setMediaId("track-1")
+            .setMediaMetadata(MediaMetadata.Builder().setExtras(extras).build())
+            .build()
+        runBlocking { whenever(playerRepository.correctBpmFromCadence(171.5f)).thenReturn(80f) }
+
+        val ack = runBlocking { router.handleCommand(GarminCommand.CadenceAvg(171.5f)) }
+
+        runBlocking { verify(trackRepository).updateBpm("track-1", 80f) }
+        assertTrue(ack.ok)
+        assertEquals("cadence_avg", ack.command)
+    }
+
+    @Test
+    fun cadenceAvg_rejectedWhenInactive() {
+        setRunBeatActive(false)
+        val ack = runBlocking { router.handleCommand(GarminCommand.CadenceAvg(171.5f)) }
+        verify(playerRepository, never()).correctBpmFromCadence(any())
+        assertFalse(ack.ok)
+        assertEquals("cadence_avg", ack.command)
+    }
+
+    @Test
+    fun cadenceAvg_rejectsNonPositiveCadenceWhenActive() {
+        setRunBeatActive(true)
+        val ack = runBlocking { router.handleCommand(GarminCommand.CadenceAvg(0f)) }
+        verify(playerRepository, never()).correctBpmFromCadence(any())
+        assertFalse(ack.ok)
+        assertEquals("cadence_avg", ack.command)
+    }
+
+    @Test
     fun cadenceDelta_incrementsTargetCadenceWhenActive() {
         setRunBeatActive(true)
         val ack = runBlocking { router.handleCommand(GarminCommand.CadenceDelta(1)) }
